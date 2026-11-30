@@ -379,7 +379,7 @@ describe('Compact formatter', () => {
           types: [],
           enums: [],
           constants: [],
-          packages: [{ name: 'main' }],
+          packages: [{ name: 'main', path: '.' }],
         },
       ],
     });

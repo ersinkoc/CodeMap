@@ -1,5 +1,43 @@
 # Changelog
 
+## 0.3.0 (2026-11-30)
+
+### Fixed
+
+- **`scan()` output now contains the code-analysis sections.** `result.output` was formatted before the analysis ran, so the `REVERSE DEPS`, `CIRCULAR DEPS`, `ORPHAN FILES` and `UNUSED EXPORTS` sections shown in the README never appeared in API results (only in CLI-written files).
+- **Watch mode writes the map.** `codemap --watch` reported "Map updated" but never rewrote `.codemap/*`. Changes that arrive while a scan is running are now rescanned instead of dropped, events from the output directory and ignored paths (`node_modules`, `.git`, …) no longer trigger scans, and errors thrown by `change` listeners are reported to `error` listeners instead of being swallowed.
+- **`--incremental` works.** It previously re-parsed everything and wrote `cache.json` to `<root>/../.codemap` — outside the project when scanning `.`. The cache now lives in the output directory and stores each file's content hash and parse result; unchanged files are not re-parsed (`stats.incremental` / `stats.changedFiles` report the reuse). The map is identical to a full scan.
+- **`--monorepo` / `monorepo: true` works.** Detected workspaces were discarded; results are now attached as `result.workspaces` (per-workspace files, graphs and stats), shown in a `## WORKSPACES` section and included in JSON output.
+- **Config files are loaded.** `codemap init` wrote a `codemap.config.ts` that was never read. The CLI now loads `codemap.config.{ts,mts,js,mjs}` (default export) and `init` writes a `codemap.config.mjs`.
+- **`.codemapignore` next to the project is honoured** when scanning `./src` (the default); previously only `<root>/.codemapignore` was read, so the file created by `codemap init` had no effect. Root-anchored patterns such as `/generated` now match (they never matched before).
+- **Symlink cycles** (e.g. `sub/up -> ..`) no longer make the scanner list every file up to 40 times; each real directory is walked once. Directory walking is iterative.
+- **Scans no longer crash** on module names that are `Object.prototype` keys (`import x from 'constructor'`, `'toString'`, `'__proto__'`).
+- **Circular-dependency detection is linear.** It restarted a depth-first search from every file (O(V·(V+E)), ~17 s for 3 000 files) and recursed per import (stack overflow on long chains). It is now a single iterative pass; every dependency cycle (strongly connected component) is still reported, but fewer overlapping variants of the same cycle are listed.
+- **TypeScript/JavaScript parser**:
+  - Generic classes (`class Repo<T extends { id: string }>`), generic or dotted base classes (`extends Base<T>`, `extends React.Component<P>`) and `export default class` were not detected at all.
+  - Functions, interfaces and type aliases with nested generics (`<T, U extends Record<string, Array<T>>>`) and `export default function` were not detected.
+  - `import React, { useState } from 'react'`, `import d, * as ns from '…'` and side-effect imports (`import './x'`) were ignored, which dropped dependency edges and produced false orphan files.
+  - Aliased (`foo as bar`) and inline-type (`type Foo`) imports recorded the wrong name and produced false "unused export" reports.
+  - Helpers declared inside function bodies (`const handle = () => {}` in a component) were listed as top-level functions.
+  - Overload signatures and `declare function` swallowed the following declaration.
+  - A string with a line continuation (`'a\` + newline) shifted all following lines; regex literals containing `/*`, quotes or backticks could hide the rest of the file.
+- **Kotlin, Swift, Java (text blocks), C# (raw strings) and Dart** multi-line `"""` / `'''` strings were treated as code, so braces or keywords inside them broke class bodies. **Java and Dart** classes with nested generics (`class Repo<T extends Comparable<T>>`) were not detected; nested generics are now accepted in declarations of all brace-based languages.
+- **CLI**: `stats <root>` / `inject <root>` ignored the root; an unknown `--format` silently produced no map (now an error); invalid `--debounce` values became `NaN`; unknown options were ignored (now exit code 2); `hook uninstall` left a stub hook behind and rewrote the user's own hook (it now removes exactly the block it added), and hooks install into worktrees/submodules (`.git` file). Scan/config errors are printed without a stack trace (exit code 1).
+- A malformed `.codemaprc` is reported as a `ConfigError` instead of being silently replaced by defaults; an empty format list is rejected.
+
+### Added
+
+- `.cjs` and `.cts` files are scanned with the TypeScript/JavaScript parser.
+- Files are listed in a stable, sorted order on every platform, so committed maps do not churn.
+
+### Changed
+
+- Large repositories: file contents are read one at a time during a scan instead of all at once, and kernel setup no longer reads every file just to detect languages.
+- Compact, Markdown and llms.txt headers show the scan root relative to the current directory (`# CODEMAP — ./src`, as in the README) instead of an absolute, machine-specific path. JSON output keeps the absolute `root`.
+- Import names now record the exported name (`import { foo as bar }` → `foo`), matching what the source module exports.
+- `codemap --version` is embedded at build time.
+- Packaging: added `./package.json` to `exports`, repository URLs use the repository's casing, lint now covers tests, and `prepublishOnly` runs lint, both typechecks, coverage, the build and a packed-archive check (ESM, CJS, NodeNext types, installed `codemap` bin).
+
 ## 0.2.0 (2026-03-14)
 
 ### New Languages

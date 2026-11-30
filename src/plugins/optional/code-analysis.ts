@@ -36,7 +36,7 @@ function resolveImportPath(
 
   const importerDir = dirname(importerPath);
   // Normalize: join and convert backslashes
-  let resolved = join(importerDir, importFrom).replace(/\\/g, '/');
+  const resolved = join(importerDir, importFrom).replace(/\\/g, '/');
 
   // Try exact match first
   if (allPaths.has(resolved)) return resolved;
@@ -65,7 +65,7 @@ function buildReverseDeps(
   files: readonly FileAnalysis[],
   allPaths: Set<string>,
 ): Record<string, string[]> {
-  const reverse: Record<string, string[]> = {};
+  const reverse: Record<string, string[]> = Object.create(null) as Record<string, string[]>;
 
   // Initialize all files with empty arrays
   for (const path of allPaths) {
@@ -245,53 +245,57 @@ function findCircularDeps(
     resolvedGraph.set(file.path, deps);
   }
 
-  const seen = new Set<string>();
+  // Single iterative depth-first pass (O(V + E), no recursion): every back
+  // edge closes one cycle. Each strongly connected component that contains a
+  // cycle yields at least one report. Restarting the search from every node
+  // (the previous approach) was O(V·(V + E)) and took tens of seconds on a few
+  // thousand files.
+  const visited = new Set<string>();
+  const onStack = new Set<string>();
   const cycleKeys = new Set<string>();
   const cycles: string[][] = [];
 
-  function dfs(node: string, stack: string[], stackSet: Set<string>): void {
-    if (stackSet.has(node)) {
-      // Extract the cycle
-      const cycleStart = stack.indexOf(node);
-      if (cycleStart === -1) return;
-      const cycle = stack.slice(cycleStart);
-
-      // Normalize: rotate so lexicographically smallest node is first
-      let minIdx = 0;
-      for (let i = 1; i < cycle.length; i++) {
-        if (cycle[i]! < cycle[minIdx]!) minIdx = i;
-      }
-      const normalized = [...cycle.slice(minIdx), ...cycle.slice(0, minIdx)];
-      normalized.push(normalized[0]!); // Close the loop
-
-      const key = normalized.join(' → ');
-      if (!cycleKeys.has(key)) {
-        cycleKeys.add(key);
-        cycles.push(normalized);
-      }
-      return;
+  function recordCycle(cycle: string[]): void {
+    // Normalize: rotate so lexicographically smallest node is first
+    let minIdx = 0;
+    for (let i = 1; i < cycle.length; i++) {
+      if (cycle[i]! < cycle[minIdx]!) minIdx = i;
     }
+    const normalized = [...cycle.slice(minIdx), ...cycle.slice(0, minIdx)];
+    normalized.push(normalized[0]!); // Close the loop
 
-    if (seen.has(node)) return;
-    seen.add(node);
-
-    stackSet.add(node);
-    stack.push(node);
-
-    const deps = resolvedGraph.get(node);
-    if (deps) {
-      for (const dep of deps) {
-        dfs(dep, stack, stackSet);
-      }
+    const key = normalized.join(' → ');
+    if (!cycleKeys.has(key)) {
+      cycleKeys.add(key);
+      cycles.push(normalized);
     }
-
-    stack.pop();
-    stackSet.delete(node);
   }
 
-  for (const node of resolvedGraph.keys()) {
-    seen.clear();
-    dfs(node, [], new Set());
+  for (const start of resolvedGraph.keys()) {
+    if (visited.has(start)) continue;
+
+    const path: string[] = [start];
+    const iterators: Iterator<string>[] = [(resolvedGraph.get(start) ?? new Set<string>()).values()];
+    visited.add(start);
+    onStack.add(start);
+
+    while (path.length > 0) {
+      const next = iterators[iterators.length - 1]!.next();
+      if (next.done) {
+        onStack.delete(path.pop()!);
+        iterators.pop();
+        continue;
+      }
+      const dep = next.value;
+      if (onStack.has(dep)) {
+        recordCycle(path.slice(path.indexOf(dep)));
+      } else if (!visited.has(dep)) {
+        visited.add(dep);
+        onStack.add(dep);
+        path.push(dep);
+        iterators.push((resolvedGraph.get(dep) ?? new Set<string>()).values());
+      }
+    }
   }
 
   return cycles;

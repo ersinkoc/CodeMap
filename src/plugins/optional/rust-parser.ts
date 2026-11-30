@@ -33,7 +33,6 @@ import { estimateTokens, countLoc } from '../../token-estimator.js';
 function parseRust(content: string, filePath: string): FileAnalysis {
   const stripped = stripComments(content, 'rust');
   const lines = stripped.split('\n');
-  const rawLines = content.split('\n');
 
   const functions: FunctionInfo[] = [];
   const structs: StructInfo[] = [];
@@ -138,10 +137,9 @@ function parseRust(content: string, filePath: string): FileAnalysis {
 
     // ─── Enums ─────────────────────────────────────────────
     const enumMatch = trimmed.match(
-      /^(pub(?:\(crate\))?\s+)?enum\s+(\w+)(?:<[^>]*>)?\s*\{/,
+      /^(pub(?:\(crate\))?\s+)?enum\s+(\w+)(?:<(?:[^<>]|<(?:[^<>]|<(?:[^<>]|<[^<>]*>)*>)*>)*>)?\s*\{/,
     );
     if (enumMatch) {
-      const derives = collectDerives(lines, i);
       const endLine = findBlockEnd(lines, i);
       const bodyLines = lines.slice(i + 1, endLine);
       const members = extractEnumVariants(bodyLines);
@@ -185,7 +183,7 @@ function parseRust(content: string, filePath: string): FileAnalysis {
 
     // ─── Impl blocks ──────────────────────────────────────
     const implMatch = trimmed.match(
-      /^(unsafe\s+)?impl(?:<[^>]*>)?\s+(?:(\w+(?:<[^>]*>)?)\s+for\s+)?(\w+)(?:<[^>]*>)?\s*\{/,
+      /^(unsafe\s+)?impl(?:<(?:[^<>]|<(?:[^<>]|<(?:[^<>]|<[^<>]*>)*>)*>)*>)?\s+(?:(\w+(?:<(?:[^<>]|<(?:[^<>]|<(?:[^<>]|<[^<>]*>)*>)*>)*>)?)\s+for\s+)?(\w+)(?:<(?:[^<>]|<(?:[^<>]|<(?:[^<>]|<[^<>]*>)*>)*>)*>)?\s*\{/,
     );
     if (implMatch) {
       const endLine = findBlockEnd(lines, i);
@@ -216,7 +214,7 @@ function parseRust(content: string, filePath: string): FileAnalysis {
 
     // ─── Free functions ────────────────────────────────────
     const fnMatch = trimmed.match(
-      /^(pub(?:\(crate\))?\s+)?(const\s+)?(async\s+)?(unsafe\s+)?fn\s+(\w+)(?:<[^>]*>)?\s*\(/,
+      /^(pub(?:\(crate\))?\s+)?(const\s+)?(async\s+)?(unsafe\s+)?fn\s+(\w+)(?:<(?:[^<>]|<(?:[^<>]|<(?:[^<>]|<[^<>]*>)*>)*>)*>)?\s*\(/,
     );
     if (fnMatch) {
       const endLine = findBlockEnd(lines, i);
@@ -455,7 +453,7 @@ function extractTraitMethods(bodyLines: readonly string[]): FunctionInfo[] {
     const trimmed = bodyLines[i]!.trim();
 
     const fnMatch = trimmed.match(
-      /^(async\s+)?fn\s+(\w+)(?:<[^>]*>)?\s*\(/,
+      /^(async\s+)?fn\s+(\w+)(?:<(?:[^<>]|<(?:[^<>]|<(?:[^<>]|<[^<>]*>)*>)*>)*>)?\s*\(/,
     );
     if (fnMatch) {
       const endLine = trimmed.includes(';')
@@ -490,7 +488,7 @@ function extractImplMethods(bodyLines: readonly string[], _typeName: string): Fu
     const trimmed = bodyLines[i]!.trim();
 
     const fnMatch = trimmed.match(
-      /^(pub(?:\(crate\))?\s+)?(const\s+)?(async\s+)?(unsafe\s+)?fn\s+(\w+)(?:<[^>]*>)?\s*\(/,
+      /^(pub(?:\(crate\))?\s+)?(const\s+)?(async\s+)?(unsafe\s+)?fn\s+(\w+)(?:<(?:[^<>]|<(?:[^<>]|<(?:[^<>]|<[^<>]*>)*>)*>)*>)?\s*\(/,
     );
     if (fnMatch) {
       const endLine = findBlockEnd(bodyLines as string[], i);

@@ -6,7 +6,7 @@ import {
   readIgnoreFile,
 } from '../../src/scanner.js';
 import { join } from 'node:path';
-import { mkdtempSync, writeFileSync, mkdirSync, rmSync, chmodSync } from 'node:fs';
+import { mkdtempSync, writeFileSync, mkdirSync, rmSync, symlinkSync } from 'node:fs';
 import { tmpdir } from 'node:os';
 
 const FIXTURES_DIR = join(__dirname, '..', 'fixtures');
@@ -172,7 +172,6 @@ describe('scanDirectory - changedFiles filter', () => {
 
 describe('scanDirectory - edge cases', () => {
   it('should skip entries that cannot be stat-ed (broken symlinks)', () => {
-    const { symlinkSync } = require('node:fs') as typeof import('node:fs');
     const tempDir = mkdtempSync(join(tmpdir(), 'codemap-stat-'));
     writeFileSync(join(tempDir, 'good.ts'), 'export const x = 1;');
 
@@ -207,7 +206,6 @@ describe('scanDirectory - edge cases', () => {
   });
 
   it('should skip unreadable source files gracefully', () => {
-    const { symlinkSync } = require('node:fs') as typeof import('node:fs');
     const tempDir = mkdtempSync(join(tmpdir(), 'codemap-unreadable-'));
     writeFileSync(join(tempDir, 'good.ts'), 'export const x = 1;');
 

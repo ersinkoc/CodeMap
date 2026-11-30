@@ -14,7 +14,7 @@
  *   await scan('./nonexistent');
  * } catch (err) {
  *   if (err instanceof CodemapError) {
- *     console.log(err.code); // 'ROOT_NOT_FOUND'
+ *     console.log(err.code); // 'SCAN_ERROR'
  *   }
  * }
  * ```

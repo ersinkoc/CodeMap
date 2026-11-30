@@ -19,6 +19,68 @@
  * // 'const x =         ;           '
  * ```
  */
+/** Languages whose `"""` (and for Dart `'''`) strings span multiple lines. */
+const TRIPLE_QUOTE_LANGUAGES = new Set(['kotlin', 'swift', 'dart', 'java', 'csharp']);
+
+/**
+ * Blank out a backslash escape starting at `i`, keeping an escaped newline
+ * (line continuation) as a newline so line numbers stay aligned with the
+ * original source.
+ */
+function blankEscape(content: string, i: number): string {
+  const next = content[i + 1];
+  if (next === undefined) return ' ';
+  return next === '\n' ? ' \n' : '  ';
+}
+
+/**
+ * Decide whether a `/` at the current position starts a JS/TS regex literal,
+ * based on the last significant character already emitted.
+ */
+function canStartRegex(result: string): boolean {
+  let j = result.length - 1;
+  while (j >= 0 && (result[j] === ' ' || result[j] === '\t' || result[j] === '\r')) j--;
+  if (j < 0) return true;
+  const prev = result[j]!;
+  if (prev === '\n') return true;
+  // '<', '>' and '}' are excluded on purpose: in JSX they precede text such as
+  // `</div>` or `{a}/{b}`, where a slash is never a regex.
+  if ('(,=:[!&|?{;+-*%~^'.includes(prev)) return true;
+  // Keywords after which an expression (and so a regex) may follow
+  const wordMatch = /(?:^|[^\w$])(return|typeof|instanceof|in|of|new|delete|void|throw|case|do|else|yield|await)$/.exec(
+    result.slice(Math.max(0, j - 11), j + 1),
+  );
+  return wordMatch !== null;
+}
+
+/**
+ * Find the end (index after the closing `/` and flags) of a regex literal that
+ * starts at `start`, or -1 if there is no closing slash on the same line.
+ */
+function findRegexEnd(content: string, start: number): number {
+  let i = start + 1;
+  let inClass = false;
+  while (i < content.length) {
+    const c = content[i]!;
+    if (c === '\n') return -1;
+    if (c === '\\') {
+      i += 2;
+      continue;
+    }
+    if (inClass) {
+      if (c === ']') inClass = false;
+    } else if (c === '[') {
+      inClass = true;
+    } else if (c === '/') {
+      i++;
+      while (i < content.length && /[a-z]/i.test(content[i]!)) i++;
+      return i;
+    }
+    i++;
+  }
+  return -1;
+}
+
 export function stripComments(content: string, language: string): string {
   if (language === 'python') {
     return stripPythonComments(content);
@@ -72,6 +134,56 @@ export function stripComments(content: string, language: string): string {
     // Rust line doc comments are handled by // above
     // C# XML doc comments are handled by // above
 
+    // Regex literals (TS/JS): /["'`]/, /\/*$/ … must not open strings or comments
+    if (
+      ch === '/' &&
+      (language === 'typescript' || language === 'javascript') &&
+      canStartRegex(result)
+    ) {
+      const end = findRegexEnd(content, i);
+      if (end !== -1) {
+        result += ' '.repeat(end - i);
+        i = end;
+        continue;
+      }
+    }
+
+    // Multi-line triple-quoted strings: Kotlin/Swift/Java text blocks/C# raw
+    // strings ("""…""") and Dart ('''…''' as well)
+    if (
+      (ch === '"' || (ch === "'" && language === 'dart')) &&
+      TRIPLE_QUOTE_LANGUAGES.has(language) &&
+      content[i + 1] === ch &&
+      content[i + 2] === ch
+    ) {
+      // C# raw strings may open with more than three quotes and then close
+      // only on the same number of quotes.
+      let run = 3;
+      if (language === 'csharp') {
+        while (content[i + run] === ch) run++;
+      }
+      const close = ch.repeat(run);
+      result += ' '.repeat(run);
+      i += run;
+      while (i < len && content.slice(i, i + run) !== close) {
+        if (content[i] === '\\' && language !== 'csharp') {
+          result += blankEscape(content, i);
+          i += 2;
+          continue;
+        }
+        result += content[i] === '\n' ? '\n' : ' ';
+        i++;
+      }
+      if (i < len) {
+        // Swallow any extra closing quotes (C# raw strings may use more than three)
+        while (i < len && content[i] === ch) {
+          result += ' ';
+          i++;
+        }
+      }
+      continue;
+    }
+
     // Template literals (backtick strings for TS/JS)
     if (ch === '`' && (language === 'typescript' || language === 'javascript')) {
       result += ' ';
@@ -79,7 +191,7 @@ export function stripComments(content: string, language: string): string {
       let depth = 0;
       while (i < len) {
         if (content[i] === '\\') {
-          result += '  ';
+          result += blankEscape(content, i);
           i += 2;
           continue;
         }
@@ -112,7 +224,7 @@ export function stripComments(content: string, language: string): string {
       i++;
       while (i < len && content[i] !== '"') {
         if (content[i] === '\\') {
-          result += '  ';
+          result += blankEscape(content, i);
           i += 2;
           continue;
         }
@@ -154,7 +266,7 @@ export function stripComments(content: string, language: string): string {
       i++;
       while (i < len && content[i] !== "'") {
         if (content[i] === '\\') {
-          result += '  ';
+          result += blankEscape(content, i);
           i += 2;
           continue;
         }
@@ -249,7 +361,7 @@ function stripPythonComments(content: string): string {
       i += 3;
       while (i < len) {
         if (content[i] === '\\') {
-          result += '  ';
+          result += blankEscape(content, i);
           i += 2;
           continue;
         }
@@ -285,7 +397,7 @@ function stripPythonComments(content: string): string {
       i++;
       while (i < len && content[i] !== quote) {
         if (content[i] === '\\') {
-          result += '  ';
+          result += blankEscape(content, i);
           i += 2;
           continue;
         }
@@ -361,7 +473,7 @@ function stripRubyComments(content: string): string {
       i++;
       while (i < len && content[i] !== '"') {
         if (content[i] === '\\') {
-          result += '  ';
+          result += blankEscape(content, i);
           i += 2;
           continue;
         }
@@ -382,7 +494,7 @@ function stripRubyComments(content: string): string {
       i++;
       while (i < len && content[i] !== "'") {
         if (content[i] === '\\') {
-          result += '  ';
+          result += blankEscape(content, i);
           i += 2;
           continue;
         }

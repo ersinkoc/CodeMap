@@ -16,6 +16,8 @@ export const EXTENSION_LANGUAGE_MAP: Readonly<Record<string, LanguageId>> = {
   '.jsx': 'typescript',
   '.mjs': 'typescript',
   '.mts': 'typescript',
+  '.cjs': 'typescript',
+  '.cts': 'typescript',
   '.go': 'go',
   '.py': 'python',
   '.rs': 'rust',

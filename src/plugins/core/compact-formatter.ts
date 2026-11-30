@@ -23,6 +23,7 @@ import type {
   TraitInfo,
   CodeAnalysis,
 } from '../../types.js';
+import { displayRoot } from '../../utils/display-path.js';
 
 // ─── Symbol Legend ────────────────────────────────────────────────────
 //  ⚛  React Component     🪝 React Hook
@@ -86,7 +87,7 @@ function formatHeader(result: ScanResult): string {
   const date = timestamp.slice(0, 10);
   const lines: string[] = [];
 
-  lines.push(`# CODEMAP — ${root}`);
+  lines.push(`# CODEMAP — ${displayRoot(root)}`);
   lines.push(
     `# Generated: ${date} | Files: ${fmtNum(stats.fileCount)} | LOC: ${fmtNum(stats.totalLoc)} | ~${fmtNum(stats.totalTokens)} tokens`,
   );
@@ -442,6 +443,17 @@ export function formatCompact(result: ScanResult, _options?: Record<string, unkn
   const graphSection = formatDependencyGraph(result.dependencyGraph);
   if (graphSection) {
     sections.push(graphSection);
+  }
+
+  // Monorepo workspaces
+  if (result.workspaces && Object.keys(result.workspaces).length > 0) {
+    const wsLines: string[] = ['', '## WORKSPACES'];
+    for (const [name, ws] of Object.entries(result.workspaces)) {
+      wsLines.push(
+        `  ${name} (${ws.stats.fileCount} files, ${ws.stats.totalLoc.toLocaleString('en-US')}L, ~${ws.stats.totalTokens.toLocaleString('en-US')}T)`,
+      );
+    }
+    sections.push(wsLines.join('\n'));
   }
 
   // Code analysis sections

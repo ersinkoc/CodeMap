@@ -7,7 +7,7 @@
 
 import { existsSync, readFileSync, readdirSync, statSync } from 'node:fs';
 import { join } from 'node:path';
-import type { CodemapPlugin, CodemapContext } from '../../types.js';
+import type { CodemapPlugin, FileAnalysis, ScanResult } from '../../types.js';
 
 /**
  * Detect workspace paths from monorepo configuration.
@@ -129,21 +129,100 @@ function resolveGlobWorkspaces(patterns: string[], rootDir: string): string[] {
   return workspaces;
 }
 
+function normalizeWorkspacePath(w: string): string {
+  return w.replace(/\\/g, '/').replace(/^\.\//, '').replace(/\/+$/, '');
+}
+
+/**
+ * Split a scan result into per-workspace results.
+ *
+ * Every file under a workspace directory is assigned to that workspace; paths
+ * inside each workspace result are relative to the workspace directory.
+ *
+ * @param result - Scan result whose root contains the workspace configuration
+ * @param workspaces - Workspace directories relative to `result.root`
+ * @returns Map of workspace path to its own scan result
+ */
+export function splitWorkspaces(
+  result: ScanResult,
+  workspaces: readonly string[],
+): Record<string, ScanResult> {
+  const out: Record<string, ScanResult> = {};
+  // Longest prefix first so nested workspaces win over their parents.
+  const sorted = [...workspaces]
+    .map(normalizeWorkspacePath)
+    .filter(Boolean)
+    .sort((a, b) => b.length - a.length);
+
+  const buckets = new Map<string, FileAnalysis[]>();
+  for (const ws of sorted) buckets.set(ws, []);
+
+  for (const file of result.files) {
+    const ws = sorted.find((w) => file.path.startsWith(w + '/'));
+    if (ws) {
+      buckets.get(ws)!.push({ ...file, path: file.path.slice(ws.length + 1) });
+    }
+  }
+
+  for (const ws of [...workspaces].map(normalizeWorkspacePath)) {
+    const files = buckets.get(ws);
+    if (!files) continue;
+    const dependencyGraph: Record<string, string[]> = Object.create(null) as Record<string, string[]>;
+    const externalDeps: Record<string, string[]> = Object.create(null) as Record<string, string[]>;
+    const languageBreakdown: Record<string, number> = {};
+    let totalLoc = 0;
+    let totalTokens = 0;
+    for (const f of files) {
+      totalLoc += f.loc;
+      totalTokens += f.estimatedTokens;
+      languageBreakdown[f.language] = (languageBreakdown[f.language] ?? 0) + 1;
+      for (const imp of f.imports) {
+        if (imp.kind === 'internal') {
+          (dependencyGraph[f.path] ??= []).push(imp.from);
+        } else {
+          const list = (externalDeps[imp.from] ??= []);
+          for (const n of imp.names) if (!list.includes(n)) list.push(n);
+        }
+      }
+    }
+    out[ws] = {
+      root: join(result.root, ws),
+      timestamp: result.timestamp,
+      files,
+      dependencyGraph,
+      externalDeps,
+      stats: {
+        fileCount: files.length,
+        totalLoc,
+        totalTokens,
+        languageBreakdown,
+        scanDurationMs: 0,
+        incremental: result.stats.incremental,
+      },
+    };
+  }
+
+  return out;
+}
+
 /**
  * Create the monorepo plugin.
+ *
+ * Detects workspaces (pnpm-workspace.yaml or package.json `workspaces`) in the
+ * scan root and attaches per-workspace results as `result.workspaces`.
+ * Scan the monorepo root (e.g. `codemap . --monorepo`) for detection to work.
  */
 export function createMonorepoPlugin(): CodemapPlugin {
   return {
     name: 'monorepo',
     version: '1.0.0',
     install() {
-      // Monorepo detection runs during scan initialization
+      // Workspace detection runs after the scan
     },
-    async onInit(context: CodemapContext) {
-      const workspaces = detectWorkspaces(context.config.root);
+    async onScanComplete(result: ScanResult) {
+      const workspaces = detectWorkspaces(result.root);
       if (workspaces.length > 0) {
-        // Store workspace info in context for later use
-        (context as unknown as Record<string, unknown>)['workspaces'] = workspaces;
+        (result as { workspaces?: Record<string, ScanResult> }).workspaces = splitWorkspaces(result, workspaces);
       }
     },
   };

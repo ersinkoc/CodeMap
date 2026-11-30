@@ -1,4 +1,4 @@
-import { describe, it, expect, vi } from 'vitest';
+import { describe, it, expect } from 'vitest';
 import { analyzeCode, createCodeAnalysisPlugin } from '../../../src/plugins/optional/code-analysis.js';
 import type { ScanResult, FileAnalysis, CodemapKernel, CodeAnalysis } from '../../../src/types.js';
 

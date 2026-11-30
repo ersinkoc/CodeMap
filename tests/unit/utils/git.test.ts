@@ -2,6 +2,7 @@ import { describe, it, expect, afterEach } from 'vitest';
 import { mkdtempSync, writeFileSync, mkdirSync, rmSync, readFileSync, existsSync } from 'node:fs';
 import { tmpdir } from 'node:os';
 import { join } from 'node:path';
+import { execFileSync } from 'node:child_process';
 import {
   hashContent,
   isGitAvailable,
@@ -281,5 +282,64 @@ describe('git utils', () => {
       expect(content).toContain('keep me');
       expect(content).not.toContain('npx @oxog/codemap');
     });
+  });
+
+  describe('hook install/uninstall round trip (real git repositories)', () => {
+    let tempDir: string;
+
+    afterEach(() => {
+      if (tempDir) rmSync(tempDir, { recursive: true, force: true });
+    });
+
+    function gitInit(dir: string): void {
+      execFileSync('git', ['init', '-q', dir]);
+    }
+
+    it('removes a codemap-only hook completely (0.2.0 left a stub behind)', () => {
+      tempDir = mkdtempSync(join(tmpdir(), 'codemap-hook-rt-'));
+      gitInit(tempDir);
+      expect(installPreCommitHook(tempDir)).toBe(true);
+      const hookPath = join(tempDir, '.git', 'hooks', 'pre-commit');
+      expect(readFileSync(hookPath, 'utf-8')).toContain('npx @oxog/codemap');
+      expect(uninstallPreCommitHook(tempDir)).toBe(true);
+      expect(existsSync(hookPath)).toBe(false);
+    });
+
+    it("restores the user's own hook byte-for-byte", () => {
+      tempDir = mkdtempSync(join(tmpdir(), 'codemap-hook-rt-'));
+      gitInit(tempDir);
+      const hookPath = join(tempDir, '.git', 'hooks', 'pre-commit');
+      const original = '#!/bin/sh\n# lint first\n\nnpm run lint\n\n#!/bin/sh inside text\nexit 0\n';
+      writeFileSync(hookPath, original);
+      installPreCommitHook(tempDir);
+      expect(readFileSync(hookPath, 'utf-8')).toContain('npx @oxog/codemap');
+      uninstallPreCommitHook(tempDir);
+      expect(readFileSync(hookPath, 'utf-8')).toBe(original);
+    });
+
+    it('installs into the real hooks directory of a linked worktree (.git is a file)', () => {
+      tempDir = mkdtempSync(join(tmpdir(), 'codemap-hook-wt-'));
+      const main = join(tempDir, 'main');
+      gitInit(main);
+      execFileSync('git', ['-C', main, '-c', 'user.email=t@example.com', '-c', 'user.name=t', 'commit', '-q', '--allow-empty', '-m', 'init']);
+      const wt = join(tempDir, 'wt');
+      execFileSync('git', ['-C', main, 'worktree', 'add', '-q', wt]);
+
+      expect(installPreCommitHook(wt)).toBe(true);
+      expect(readFileSync(join(main, '.git', 'hooks', 'pre-commit'), 'utf-8')).toContain('npx @oxog/codemap');
+      expect(uninstallPreCommitHook(wt)).toBe(true);
+      expect(existsSync(join(main, '.git', 'hooks', 'pre-commit'))).toBe(false);
+    });
+  });
+
+  it('returns false when .git is a file that does not point at a repository', () => {
+    const d = mkdtempSync(join(tmpdir(), 'codemap-hook-badgit-'));
+    try {
+      writeFileSync(join(d, '.git'), 'gitdir: /nonexistent/elsewhere\n');
+      expect(installPreCommitHook(d)).toBe(false);
+      expect(uninstallPreCommitHook(d)).toBe(true);
+    } finally {
+      rmSync(d, { recursive: true, force: true });
+    }
   });
 });

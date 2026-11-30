@@ -21,6 +21,12 @@
 export function globToRegex(pattern: string): RegExp {
   let p = pattern;
 
+  // A leading slash anchors the pattern to the scan root (gitignore semantics).
+  const anchored = p.startsWith('/');
+  if (anchored) {
+    p = p.replace(/^\/+/, '');
+  }
+
   // Remove trailing slash (directory indicator) - we match paths without trailing slash
   if (p.endsWith('/')) {
     p = p.slice(0, -1);
@@ -81,7 +87,7 @@ export function globToRegex(pattern: string): RegExp {
     }
   }
 
-  return new RegExp('^(?:.*[/\\\\])?' + regex + '$', 'i');
+  return new RegExp((anchored ? '^' : '^(?:.*[/\\\\])?') + regex + '$', 'i');
 }
 
 /**
@@ -120,6 +126,11 @@ export function matchGlob(filePath: string, pattern: string): boolean {
   // 'node_modules/foo/bar.js' or 'src/node_modules/pkg/index.js').
   if (!/[*?[\]]/.test(pattern)) {
     const clean = pattern.replace(/\/$/, '');
+    if (clean.startsWith('/')) {
+      // Anchored: only the path itself or anything below it, from the root.
+      const anchoredPath = clean.replace(/^\/+/, '');
+      return normalized === anchoredPath || normalized.startsWith(anchoredPath + '/');
+    }
     if (
       normalized === clean ||
       normalized.startsWith(clean + '/') ||

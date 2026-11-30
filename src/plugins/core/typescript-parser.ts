@@ -30,6 +30,101 @@ import { truncateType, simplifyType } from '../../utils/type-truncator.js';
 import { estimateTokens, countLoc } from '../../token-estimator.js';
 
 /**
+ * Regex source for a generic parameter/argument list with up to four levels of
+ * nesting, e.g. `<T, U extends Record<string, Array<T>>>`.
+ */
+const GENERIC = '<(?:[^<>]|<(?:[^<>]|<(?:[^<>]|<[^<>]*>)*>)*>)*>';
+
+const ENUM_RE = /^(export\s+)?(?:declare\s+)?(const\s+)?enum\s+(\w+)/;
+const INTERFACE_RE = new RegExp(
+  `^(export\\s+)?(?:default\\s+)?(?:declare\\s+)?interface\\s+(\\w+)\\s*(${GENERIC})?(\\s+extends\\s+(.+?))?\\s*\\{`,
+);
+const TYPE_RE = new RegExp(`^(export\\s+)?(?:declare\\s+)?type\\s+(\\w+)\\s*(${GENERIC})?\\s*=\\s*(.*)`);
+const CLASS_RE = new RegExp(
+  `^(export\\s+)?(?:default\\s+)?(?:declare\\s+)?(abstract\\s+)?class\\s+(\\w+)\\s*(?:${GENERIC})?` +
+    `(\\s+extends\\s+([\\w$.]+(?:\\s*${GENERIC})?))?(\\s+implements\\s+(.+?))?\\s*\\{`,
+);
+const FUNCTION_RE = new RegExp(
+  `^(export\\s+)?(?:default\\s+)?(?:declare\\s+)?(async\\s+)?function\\s*(\\*)?\\s*(\\w+)\\s*(${GENERIC})?\\s*\\((.*)`,
+);
+const METHOD_RE = new RegExp(
+  `^(public|protected|private)?\\s*(static\\s+)?(?:override\\s+)?(async\\s+)?(\\w+)\\s*(${GENERIC})?\\s*\\(`,
+);
+// Matched against comment/string-stripped lines, so `declare module 'x' {`
+// appears with its module name blanked out.
+const NAMESPACE_RE = /^(?:export\s+)?(?:declare\s+)?(?:namespace|module)\s+[\w.$]+\s*\{|^(?:export\s+)?declare\s+(?:module\b[^{]*|global\s*)\{/;
+
+/**
+ * Compute the block nesting depth at the start of every line.
+ *
+ * Braces opened by `namespace X {` / `declare module '…' {` / `declare global {`
+ * are transparent, so their members still count as top-level declarations.
+ */
+function computeLineDepths(lines: readonly string[]): number[] {
+  const depths: number[] = [];
+  const stack: boolean[] = []; // true = counts towards depth
+  let depth = 0;
+  for (const line of lines) {
+    depths.push(depth);
+    const transparentOpen = NAMESPACE_RE.test(line.trim());
+    let firstOpen = true;
+    for (const ch of line) {
+      if (ch === '{') {
+        const counts = !(transparentOpen && firstOpen);
+        firstOpen = false;
+        stack.push(counts);
+        if (counts) depth++;
+      } else if (ch === '}') {
+        const counted = stack.pop();
+        if (counted) depth--;
+      }
+    }
+  }
+  return depths;
+}
+
+/**
+ * Find the line that closes the block whose opening brace is the last
+ * character of `header` on line `lineIdx` (so braces inside generic
+ * constraints such as `<T extends { id: string }>` are not mistaken for it).
+ */
+function findBodyEnd(lines: readonly string[], lineIdx: number, header: string): number {
+  const line = lines[lineIdx]!;
+  const col = line.indexOf(header) + header.length - 1;
+  if (col < 0 || line[col] !== '{') return findBlockEnd(lines, lineIdx);
+  let depth = 0;
+  for (let i = lineIdx; i < lines.length; i++) {
+    const text = i === lineIdx ? lines[i]!.slice(col) : lines[i]!;
+    for (const ch of text) {
+      if (ch === '{') depth++;
+      else if (ch === '}') {
+        depth--;
+        if (depth === 0) return i;
+      }
+    }
+  }
+  return lines.length - 1;
+}
+
+/**
+ * End line of a function declaration: the line of its `;` for body-less
+ * declarations (overload signatures, `declare function`), otherwise the line
+ * closing its body.
+ */
+function findFunctionEnd(lines: readonly string[], startLine: number): number {
+  let parens = 0;
+  for (let i = startLine; i < lines.length; i++) {
+    for (const ch of lines[i]!) {
+      if (ch === '(') parens++;
+      else if (ch === ')') parens--;
+      else if (parens === 0 && ch === ';') return i;
+      else if (parens === 0 && ch === '{') return findBlockEnd(lines, startLine);
+    }
+  }
+  return findBlockEnd(lines, startLine);
+}
+
+/**
  * Parse TypeScript/JavaScript source file.
  */
 function parseTypeScript(content: string, filePath: string): FileAnalysis {
@@ -49,6 +144,7 @@ function parseTypeScript(content: string, filePath: string): FileAnalysis {
   const hooks: HookInfo[] = [];
 
   const isTsx = filePath.endsWith('.tsx') || filePath.endsWith('.jsx');
+  const lineDepths = computeLineDepths(lines);
 
   for (let i = 0; i < lines.length; i++) {
     const line = lines[i]!;
@@ -57,13 +153,17 @@ function parseTypeScript(content: string, filePath: string): FileAnalysis {
     // Skip empty lines
     if (!trimmed) continue;
 
+    // Only top-level declarations belong in the map: helpers declared inside
+    // function bodies (e.g. `const handle = () => {}` in a component) do not.
+    if (lineDepths[i]! > 0) continue;
+
     // ─── Imports ──────────────────────────────────────────
     // Use raw lines for import/re-export matching because
     // the comment stripper removes string literals (module specifiers).
     const rawTrimmed = rawLines[i]!.trim();
 
     // Handle multi-line imports: import { ... \n ... } from '...'
-    if (/^import\s+(type\s+)?\{/.test(rawTrimmed) && !rawTrimmed.includes('}')) {
+    if (/^import\s+(type\s+)?([\w$]+\s*,\s*)?\{/.test(rawTrimmed) && !rawTrimmed.includes('}')) {
       let collected = rawTrimmed;
       let j = i + 1;
       while (j < rawLines.length) {
@@ -112,9 +212,7 @@ function parseTypeScript(content: string, filePath: string): FileAnalysis {
     }
 
     // ─── Enums ────────────────────────────────────────────
-    const enumMatch = trimmed.match(
-      /^(export\s+)?(const\s+)?enum\s+(\w+)/,
-    );
+    const enumMatch = trimmed.match(ENUM_RE);
     if (enumMatch) {
       const endLine = findBlockEnd(lines, i);
       const body = lines.slice(i, endLine + 1).join('\n');
@@ -129,11 +227,9 @@ function parseTypeScript(content: string, filePath: string): FileAnalysis {
     }
 
     // ─── Interfaces ───────────────────────────────────────
-    const ifaceMatch = trimmed.match(
-      /^(export\s+)?interface\s+(\w+)(\s*<[^>]*>)?(\s+extends\s+(.+?))?\s*\{/,
-    );
+    const ifaceMatch = trimmed.match(INTERFACE_RE);
     if (ifaceMatch) {
-      const endLine = findBlockEnd(lines, i);
+      const endLine = findBodyEnd(lines, i, ifaceMatch[0]);
       const body = lines.slice(i + 1, endLine).join('\n');
       const extendsStr = ifaceMatch[5];
       const extendsArr = extendsStr
@@ -158,9 +254,7 @@ function parseTypeScript(content: string, filePath: string): FileAnalysis {
     // ─── Type aliases ─────────────────────────────────────
     // Use raw line so string literal type values (e.g. 'admin' | 'editor') are preserved
     const rawForType = rawLines[i]!.trim();
-    const typeMatch = rawForType.match(
-      /^(export\s+)?type\s+(\w+)(\s*<[^>]*>)?\s*=\s*(.*)/,
-    );
+    const typeMatch = rawForType.match(TYPE_RE);
     if (typeMatch) {
       let typeValue = typeMatch[4]!.trim();
       // Multi-line type — collect until semicolon
@@ -188,11 +282,9 @@ function parseTypeScript(content: string, filePath: string): FileAnalysis {
     }
 
     // ─── Classes ──────────────────────────────────────────
-    const classMatch = trimmed.match(
-      /^(export\s+)?(abstract\s+)?class\s+(\w+)(\s+extends\s+(\w+))?(\s+implements\s+(.+?))?\s*\{/,
-    );
+    const classMatch = trimmed.match(CLASS_RE);
     if (classMatch) {
-      const endLine = findBlockEnd(lines, i);
+      const endLine = findBodyEnd(lines, i, classMatch[0]);
       const bodyLines = lines.slice(i + 1, endLine);
       const classBody = bodyLines.join('\n');
 
@@ -206,7 +298,7 @@ function parseTypeScript(content: string, filePath: string): FileAnalysis {
 
       classes.push({
         name: classMatch[3]!,
-        extends: classMatch[5],
+        extends: classMatch[5]?.replace(/\s+/g, ''),
         implements: implementsArr,
         methods: extractClassMethods(bodyLines),
         properties: extractProperties(classBody),
@@ -220,11 +312,9 @@ function parseTypeScript(content: string, filePath: string): FileAnalysis {
     }
 
     // ─── Function declarations ────────────────────────────
-    const funcMatch = trimmed.match(
-      /^(export\s+)?(async\s+)?function\s*(\*)?\s*(\w+)\s*(<[^>]*>)?\s*\((.*)/,
-    );
+    const funcMatch = trimmed.match(FUNCTION_RE);
     if (funcMatch) {
-      const endLine = findBlockEnd(lines, i);
+      const endLine = findFunctionEnd(lines, i);
       const fullSig = collectSignature(lines, i);
       const params = parseParams(fullSig);
       const returnType = extractReturnType(fullSig);
@@ -317,11 +407,11 @@ function parseTypeScript(content: string, filePath: string): FileAnalysis {
     }
 
     // ─── Named exports ───────────────────────────────────
-    const namedExportMatch = trimmed.match(/^export\s+\{(.+?)\}\s*;?$/);
+    const namedExportMatch = trimmed.match(/^export\s+(?:type\s+)?\{(.+?)\}\s*;?$/);
     if (namedExportMatch) {
       const names = namedExportMatch[1]!
         .split(',')
-        .map((n) => n.trim().split(/\s+as\s+/).pop()!.trim())
+        .map(exportedName)
         .filter(Boolean);
       exports.push({ names, isReExport: false });
       continue;
@@ -348,68 +438,87 @@ function parseTypeScript(content: string, filePath: string): FileAnalysis {
 
 // ─── Helper Functions ─────────────────────────────────────────────
 
+/**
+ * Name under which a specifier is exported by the source module:
+ * `foo as bar` → `foo`, `type Foo` → `Foo`.
+ */
+function importedName(spec: string): string {
+  return spec.trim().replace(/^type\s+/, '').split(/\s+as\s+/)[0]!.trim();
+}
+
+/**
+ * Name under which a specifier is exported by the re-exporting module:
+ * `foo as bar` → `bar`, `type Foo` → `Foo`.
+ */
+function exportedName(spec: string): string {
+  return spec.trim().replace(/^type\s+/, '').split(/\s+as\s+/).pop()!.trim();
+}
+
 function parseImport(
   line: string,
-  rawLines: readonly string[],
-  lineIdx: number,
+  _rawLines: readonly string[],
+  _lineIdx: number,
   imports: ImportInfo[],
 ): void {
-  // import { A, B } from 'module'
-  const namedMatch = line.match(
-    /^import\s+(type\s+)?\{([^}]+)\}\s+from\s+['"]([^'"]+)['"]/,
-  );
-  if (namedMatch) {
-    const names = namedMatch[2]!
-      .split(',')
-      .map((n) => n.trim().split(/\s+as\s+/).pop()!.trim())
-      .filter(Boolean);
-    const from = namedMatch[3]!;
+  const push = (from: string, names: string[], typeOnly?: boolean): void => {
     imports.push({
       from,
       names,
       kind: isExternalModule(from) ? 'external' : 'internal',
-      isTypeOnly: !!namedMatch[1],
+      ...(typeOnly !== undefined && { isTypeOnly: typeOnly }),
     });
+  };
+
+  // import { A, B as C, type D } from 'module'
+  // import Default, { A } from 'module'
+  const namedMatch = line.match(
+    /^import\s+(type\s+)?(?:([\w$]+)\s*,\s*)?\{([^}]*)\}\s*from\s*['"]([^'"]+)['"]/,
+  );
+  if (namedMatch) {
+    const names = namedMatch[3]!
+      .split(',')
+      .map(importedName)
+      .filter(Boolean);
+    if (namedMatch[2]) names.unshift(namedMatch[2]);
+    push(namedMatch[4]!, names, !!namedMatch[1]);
+    return;
+  }
+
+  // import * as NS from 'module'  /  import Default, * as NS from 'module'
+  const nsMatch = line.match(
+    /^import\s+(?:type\s+)?(?:([\w$]+)\s*,\s*)?\*\s+as\s+([\w$]+)\s+from\s*['"]([^'"]+)['"]/,
+  );
+  if (nsMatch) {
+    const names = ['* as ' + nsMatch[2]!];
+    if (nsMatch[1]) names.unshift(nsMatch[1]);
+    push(nsMatch[3]!, names);
     return;
   }
 
   // import Default from 'module'
   const defaultMatch = line.match(
-    /^import\s+(type\s+)?(\w+)\s+from\s+['"]([^'"]+)['"]/,
+    /^import\s+(type\s+)?([\w$]+)\s+from\s*['"]([^'"]+)['"]/,
   );
   if (defaultMatch) {
-    const from = defaultMatch[3]!;
-    imports.push({
-      from,
-      names: [defaultMatch[2]!],
-      kind: isExternalModule(from) ? 'external' : 'internal',
-      isTypeOnly: !!defaultMatch[1],
-    });
+    push(defaultMatch[3]!, [defaultMatch[2]!], !!defaultMatch[1]);
     return;
   }
 
-  // import * as NS from 'module'
-  const nsMatch = line.match(
-    /^import\s+\*\s+as\s+(\w+)\s+from\s+['"]([^'"]+)['"]/,
-  );
-  if (nsMatch) {
-    const from = nsMatch[2]!;
-    imports.push({
-      from,
-      names: ['* as ' + nsMatch[1]!],
-      kind: isExternalModule(from) ? 'external' : 'internal',
-    });
+  // import 'module' (side-effect import: still a dependency edge)
+  const sideEffectMatch = line.match(/^import\s*['"]([^'"]+)['"]/);
+  if (sideEffectMatch) {
+    push(sideEffectMatch[1]!, []);
   }
 }
 
 function parseReExport(line: string, exports: ExportInfo[]): void {
   const match = line.match(
-    /^export\s+(?:type\s+)?\{([^}]+)\}\s+from\s+['"]([^'"]+)['"]/,
+    /^export\s+(?:type\s+)?\{([^}]+)\}\s*from\s*['"]([^'"]+)['"]/,
   );
   if (match) {
     const names = match[1]!
       .split(',')
-      .map((n) => n.trim().split(/\s+as\s+/).pop()!.trim())
+      .map(exportedName)
       .filter(Boolean);
     exports.push({
       from: match[2],
@@ -622,8 +731,6 @@ function extractArrowReturnType(signature: string): string {
 
 function extractEnumMembers(body: string): string[] {
   const members: string[] = [];
-  const memberRegex = /(\w+)\s*(?:=|,|\})/g;
-  let match;
   let first = true;
 
   for (const line of body.split('\n')) {
@@ -673,9 +780,7 @@ function extractClassMethods(bodyLines: readonly string[]): FunctionInfo[] {
     const line = bodyLines[i]!;
     const trimmed = line.trim();
 
-    const methodMatch = trimmed.match(
-      /^(public|protected|private)?\s*(static\s+)?(async\s+)?(\w+)\s*(<[^>]*>)?\s*\(/,
-    );
+    const methodMatch = trimmed.match(METHOD_RE);
     if (methodMatch && methodMatch[4] !== 'if' && methodMatch[4] !== 'for' && methodMatch[4] !== 'while') {
       const endLine = findBlockEnd(bodyLines as string[], i);
       const fullSig = collectSignature(bodyLines as string[], i);
@@ -734,7 +839,7 @@ function extractGenerics(str: string): string[] {
 
 const typescriptParser: LanguageParser = {
   name: 'typescript',
-  extensions: ['.ts', '.tsx', '.js', '.jsx', '.mjs', '.mts'],
+  extensions: ['.ts', '.tsx', '.js', '.jsx', '.mjs', '.mts', '.cjs', '.cts'],
   parse: parseTypeScript,
 };
 

@@ -182,7 +182,7 @@ function collectDecorators(lines: readonly string[], lineIdx: number): string[] 
  */
 function extractAllList(content: string): Set<string> | null {
   // Match __all__ = ["name1", "name2", ...] or __all__ = ('name1', 'name2')
-  const match = content.match(/__all__\s*=\s*[\[({]([\s\S]*?)[\])}]/);
+  const match = content.match(/__all__\s*=\s*[[({]([\s\S]*?)[\])}]/);
   if (!match) return null;
 
   const names = new Set<string>();
@@ -215,7 +215,7 @@ function extractClassMethods(
   classStartLine: number,
   classEndLine: number,
   classIndent: number,
-  allList: Set<string> | null,
+  _allList: Set<string> | null,
 ): FunctionInfo[] {
   const methods: FunctionInfo[] = [];
   const methodIndent = classIndent + 4; // Expect methods indented one level deeper

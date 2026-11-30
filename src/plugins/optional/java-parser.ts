@@ -141,7 +141,6 @@ function parseJava(content: string, filePath: string): FileAnalysis {
         ? extendsStr.split(',').map((s) => s.trim()).filter(Boolean)
         : undefined;
       const vis = parseVisibility(ifaceMatch[1]?.trim() as string | undefined);
-      const decorators = pendingAnnotations.length > 0 ? [...pendingAnnotations] : undefined;
       pendingAnnotations = [];
 
       // Capture permits clause into implements-like relationship
@@ -206,7 +205,7 @@ function parseJava(content: string, filePath: string): FileAnalysis {
 
     // ─── Classes ──────────────────────────────────────────
     const classMatch = trimmed.match(
-      /^(public\s+|protected\s+|private\s+)?(static\s+)?(abstract\s+)?(final\s+)?(sealed\s+)?class\s+(\w+)(?:<[^>]*>)?(?:\s+extends\s+([\w.<>,]+(?:\s*,\s*[\w.<>,]+)*))?(?:\s+implements\s+(.+?))?(?:\s+permits\s+(.+?))?\s*\{/,
+      /^(public\s+|protected\s+|private\s+)?(static\s+)?(abstract\s+)?(final\s+)?(sealed\s+)?class\s+(\w+)(?:<(?:[^<>]|<(?:[^<>]|<(?:[^<>]|<[^<>]*>)*>)*>)*>)?(?:\s+extends\s+([\w.<>,]+(?:\s*,\s*[\w.<>,]+)*))?(?:\s+implements\s+(.+?))?(?:\s+permits\s+(.+?))?\s*\{/,
     );
     if (classMatch) {
       const endLine = findBlockEnd(lines, i);
@@ -404,7 +403,7 @@ function extractClassMethods(bodyLines: readonly string[]): FunctionInfo[] {
 
     // Method: [visibility] [static] [abstract] [final] [synchronized] [<generics>] ReturnType name(params)
     const methodMatch = trimmed.match(
-      /^(public\s+|protected\s+|private\s+)?(static\s+)?(abstract\s+)?(final\s+)?(synchronized\s+)?(?:<[^>]*>\s+)?([\w.<>,[\]]+)\s+(\w+)\s*\(/,
+      /^(public\s+|protected\s+|private\s+)?(static\s+)?(abstract\s+)?(final\s+)?(synchronized\s+)?(?:<(?:[^<>]|<(?:[^<>]|<(?:[^<>]|<[^<>]*>)*>)*>)*>\s+)?([\w.<>,[\]]+)\s+(\w+)\s*\(/,
     );
     if (methodMatch) {
       const name = methodMatch[7]!;

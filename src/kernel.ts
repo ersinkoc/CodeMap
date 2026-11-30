@@ -20,8 +20,11 @@ import type {
   ScanResult,
   ScanStats,
 } from './types.js';
+import { existsSync, mkdirSync, readFileSync, writeFileSync } from 'node:fs';
+import { join } from 'node:path';
 import { PluginError, ScanError } from './errors.js';
-import { scanDirectory, readIgnoreFile } from './scanner.js';
+import { walkSourceFiles, readIgnorePatterns, readSourceFile } from './scanner.js';
+import { createHash } from 'node:crypto';
 import { estimateTokens, countLoc } from './token-estimator.js';
 import {
   getCorePlugins,
@@ -62,14 +65,15 @@ export function setupKernel(
     kernel.use(plugin);
   }
 
-  // 2. Pre-scan to detect file extensions (single pass — kernel.scan() reuses this)
-  const scannedFiles = scanDirectory(config.root, {
-    ignorePatterns: config.ignore ? [...config.ignore] : [],
+  // 2. Pre-scan to detect file extensions. Only walks the tree (no file
+  //    contents are read) and honours the same ignore rules as kernel.scan().
+  const scannedFiles = walkSourceFiles(config.root, {
+    ignorePatterns: [...readIgnorePatterns(config.root), ...(config.ignore ?? [])],
     languages: config.languages as string[] | undefined,
   });
   const extensions = new Set<string>();
   for (const file of scannedFiles) {
-    const ext = '.' + file.relativePath.split('.').pop();
+    const ext = '.' + (file.relativePath.split('.').pop() ?? '').toLowerCase();
     extensions.add(ext);
   }
 
@@ -271,11 +275,12 @@ export class Kernel implements CodemapKernel<CodemapContext> {
     this.emit('scan:start');
 
     const config = this._config;
-    const ignorePatterns = readIgnoreFile(config.root);
+    const ignorePatterns = readIgnorePatterns(config.root);
     const extraIgnore = config.ignore ? [...config.ignore] : [];
 
-    // Scan files
-    const scannedFiles = scanDirectory(config.root, {
+    // Walk the tree first; file contents are read one at a time below so a
+    // large repository is never held in memory all at once.
+    const scannedFiles = walkSourceFiles(config.root, {
       ignorePatterns: [...ignorePatterns, ...extraIgnore],
       languages: config.languages as string[] | undefined,
     });
@@ -286,12 +291,13 @@ export class Kernel implements CodemapKernel<CodemapContext> {
       });
     }
 
-    // Build context
+    // Build context. Null-prototype maps: module specifiers such as
+    // "constructor" or "__proto__" must not collide with Object.prototype.
     const context: CodemapContext = {
       config,
       files: [],
-      dependencyGraph: {},
-      externalDeps: {},
+      dependencyGraph: Object.create(null) as Record<string, string[]>,
+      externalDeps: Object.create(null) as Record<string, string[]>,
     };
 
     // Initialize plugins
@@ -301,8 +307,14 @@ export class Kernel implements CodemapKernel<CodemapContext> {
       }
     }
 
+    const incremental = !!config.incremental;
+    const cachePath = join(config.output, 'cache.json');
+    const previousCache = incremental ? loadIncrementalCache(cachePath) : null;
+    const nextCache: Record<string, IncrementalCacheEntry> = Object.create(null) as Record<string, IncrementalCacheEntry>;
+    let reparsed = 0;
+
     // Parse each file
-    const languageBreakdown: Record<string, number> = {};
+    const languageBreakdown: Record<string, number> = Object.create(null) as Record<string, number>;
     let totalLoc = 0;
     let totalTokens = 0;
 
@@ -310,28 +322,43 @@ export class Kernel implements CodemapKernel<CodemapContext> {
       const parser = this.parsers.get(file.language);
       if (!parser) continue;
 
+      const content = readSourceFile(file.absolutePath);
+      if (content === null) continue;
+
       this.emit('scan:file', file.relativePath);
 
       let analysis: FileAnalysis;
-      try {
-        analysis = parser.parse(file.content, file.relativePath);
-      } catch (err) {
-        // Error boundary: skip file on parse error
-        this.emit('scan:error', file.relativePath, err);
-        analysis = {
-          path: file.relativePath,
-          language: file.language as FileAnalysis['language'],
-          loc: countLoc(file.content),
-          estimatedTokens: estimateTokens(file.content, file.language),
-          imports: [],
-          exports: [],
-          functions: [],
-          classes: [],
-          interfaces: [],
-          types: [],
-          enums: [],
-          constants: [],
-        };
+      const hash = incremental ? createHash('sha1').update(content).digest('hex') : '';
+      const cached = previousCache?.[file.relativePath];
+
+      if (cached && cached.hash === hash && cached.parser === parser.name) {
+        analysis = cached.analysis;
+      } else {
+        reparsed++;
+        try {
+          analysis = parser.parse(content, file.relativePath);
+        } catch (err) {
+          // Error boundary: skip file on parse error
+          this.emit('scan:error', file.relativePath, err);
+          analysis = {
+            path: file.relativePath,
+            language: file.language as FileAnalysis['language'],
+            loc: countLoc(content),
+            estimatedTokens: estimateTokens(content, file.language),
+            imports: [],
+            exports: [],
+            functions: [],
+            classes: [],
+            interfaces: [],
+            types: [],
+            enums: [],
+            constants: [],
+          };
+        }
+      }
+
+      if (incremental) {
+        nextCache[file.relativePath] = { hash, parser: parser.name, analysis };
       }
 
       (context.files as FileAnalysis[]).push(analysis);
@@ -366,40 +393,89 @@ export class Kernel implements CodemapKernel<CodemapContext> {
       }
     }
 
+    if (incremental) {
+      // Written before plugins run so the cache holds pure parser output.
+      saveIncrementalCache(config.output, cachePath, nextCache);
+    }
+
     const stats: ScanStats = {
       fileCount: context.files.length,
       totalLoc,
       totalTokens,
       languageBreakdown,
       scanDurationMs: Date.now() - startTime,
-      incremental: false,
+      incremental: incremental && previousCache !== null,
+      ...(incremental && previousCache !== null && { changedFiles: reparsed }),
     };
 
-    // Format output
-    const formats = Array.isArray(config.format)
-      ? config.format
-      : [config.format];
-    const primaryFormat = formats[0] ?? 'compact';
-    const formatter = this.formatters.get(primaryFormat);
-
-    const result: ScanResult = {
+    const result: ScanResult & { output?: string | undefined } = {
       root: config.root,
       timestamp: new Date().toISOString(),
       files: context.files,
       dependencyGraph: context.dependencyGraph,
       externalDeps: context.externalDeps,
       stats,
-      output: formatter ? formatter.format({ root: config.root, timestamp: new Date().toISOString(), files: context.files, dependencyGraph: context.dependencyGraph, externalDeps: context.externalDeps, stats }) : undefined,
     };
 
-    // Notify plugins of scan completion
+    // Notify plugins of scan completion (code analysis, complexity, monorepo
+    // add their data here) — before formatting, so `output` includes it.
     for (const plugin of this.plugins.values()) {
       if (plugin.onScanComplete) {
         await plugin.onScanComplete(result);
       }
     }
 
+    // Format output with the primary format
+    const formats = Array.isArray(config.format)
+      ? config.format
+      : [config.format];
+    const primaryFormat = formats[0] ?? 'compact';
+    const formatter = this.formatters.get(primaryFormat);
+    if (formatter) {
+      result.output = formatter.format(result);
+    }
+
     this.emit('scan:complete', result);
     return result;
   }
+}
+
+// ─── Incremental cache ─────────────────────────────────────────────
+
+/** Version of the on-disk cache format; bump when FileAnalysis changes shape. */
+const CACHE_VERSION = 2;
+
+interface IncrementalCacheEntry {
+  readonly hash: string;
+  readonly parser: string;
+  readonly analysis: FileAnalysis;
+}
+
+function loadIncrementalCache(cachePath: string): Record<string, IncrementalCacheEntry> | null {
+  if (!existsSync(cachePath)) return null;
+  try {
+    const data = JSON.parse(readFileSync(cachePath, 'utf-8')) as {
+      version?: unknown;
+      files?: unknown;
+    };
+    if (data.version !== CACHE_VERSION || !data.files || typeof data.files !== 'object') {
+      return null; // Older/foreign cache format: do a full parse and rewrite it
+    }
+    const files: Record<string, IncrementalCacheEntry> = Object.create(null) as Record<string, IncrementalCacheEntry>;
+    Object.assign(files, data.files);
+    return files;
+  } catch {
+    return null; // Corrupt cache: full parse, then overwritten
+  }
+}
+
+function saveIncrementalCache(
+  outputDir: string,
+  cachePath: string,
+  files: Record<string, IncrementalCacheEntry>,
+): void {
+  if (!existsSync(outputDir)) {
+    mkdirSync(outputDir, { recursive: true });
+  }
+  writeFileSync(cachePath, JSON.stringify({ version: CACHE_VERSION, timestamp: new Date().toISOString(), files }));
 }

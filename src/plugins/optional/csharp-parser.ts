@@ -48,8 +48,6 @@ const CONTROL_KEYWORDS = new Set([
   'lock', 'fixed', 'checked', 'unchecked', 'yield', 'await',
 ]);
 
-// Modifiers that may appear before a type in declarations
-const MODIFIER_PATTERN = /^(?:public|protected|private|internal|static|abstract|sealed|virtual|override|partial|async|extern|readonly|new|unsafe|volatile)\s+/;
 
 // ─── Main Parser ──────────────────────────────────────────────────
 
@@ -130,7 +128,7 @@ function parseCsharp(content: string, filePath: string): FileAnalysis {
 
     // ─── Interfaces ───────────────────────────────────────
     const ifaceMatch = trimmed.match(
-      /^(?:public\s+|protected\s+|private\s+|internal\s+)?(?:partial\s+)?interface\s+(\w+)(?:<[^>]*>)?(?:\s*:\s*(.+?))?\s*\{/,
+      /^(?:public\s+|protected\s+|private\s+|internal\s+)?(?:partial\s+)?interface\s+(\w+)(?:<(?:[^<>]|<(?:[^<>]|<(?:[^<>]|<[^<>]*>)*>)*>)*>)?(?:\s*:\s*(.+?))?\s*\{/,
     );
     if (ifaceMatch) {
       const endLine = findBlockEnd(lines, i);
@@ -141,7 +139,6 @@ function parseCsharp(content: string, filePath: string): FileAnalysis {
         : undefined;
 
       const vis = extractVisibility(trimmed);
-      const decorators = pendingAttributes.length > 0 ? [...pendingAttributes] : undefined;
       pendingAttributes = [];
 
       interfaces.push({
@@ -158,7 +155,7 @@ function parseCsharp(content: string, filePath: string): FileAnalysis {
 
     // ─── Records ──────────────────────────────────────────
     const recordMatch = trimmed.match(
-      /^(?:public\s+|protected\s+|private\s+|internal\s+)?(?:partial\s+)?(?:abstract\s+|sealed\s+)?record\s+(struct\s+)?(\w+)(?:<[^>]*>)?(?:\s*\(([^)]*)\))?(?:\s*:\s*(.+?))?\s*[{;]/,
+      /^(?:public\s+|protected\s+|private\s+|internal\s+)?(?:partial\s+)?(?:abstract\s+|sealed\s+)?record\s+(struct\s+)?(\w+)(?:<(?:[^<>]|<(?:[^<>]|<(?:[^<>]|<[^<>]*>)*>)*>)*>)?(?:\s*\(([^)]*)\))?(?:\s*:\s*(.+?))?\s*[{;]/,
     );
     if (recordMatch) {
       const endLine = trimmed.endsWith(';') ? i : findBlockEnd(lines, i);
@@ -205,7 +202,7 @@ function parseCsharp(content: string, filePath: string): FileAnalysis {
 
     // ─── Structs ──────────────────────────────────────────
     const structMatch = trimmed.match(
-      /^(?:public\s+|protected\s+|private\s+|internal\s+)?(?:partial\s+)?(?:readonly\s+)?(?:ref\s+)?struct\s+(\w+)(?:<[^>]*>)?(?:\s*:\s*(.+?))?\s*\{/,
+      /^(?:public\s+|protected\s+|private\s+|internal\s+)?(?:partial\s+)?(?:readonly\s+)?(?:ref\s+)?struct\s+(\w+)(?:<(?:[^<>]|<(?:[^<>]|<(?:[^<>]|<[^<>]*>)*>)*>)*>)?(?:\s*:\s*(.+?))?\s*\{/,
     );
     if (structMatch) {
       const endLine = findBlockEnd(lines, i);
@@ -235,7 +232,7 @@ function parseCsharp(content: string, filePath: string): FileAnalysis {
 
     // ─── Classes ──────────────────────────────────────────
     const classMatch = trimmed.match(
-      /^(?:public\s+|protected\s+|private\s+|internal\s+)?(?:static\s+)?(?:partial\s+)?(?:abstract\s+|sealed\s+)?class\s+(\w+)(?:<[^>]*>)?(?:\s*\(([^)]*)\))?(?:\s*:\s*(.+?))?\s*\{/,
+      /^(?:public\s+|protected\s+|private\s+|internal\s+)?(?:static\s+)?(?:partial\s+)?(?:abstract\s+|sealed\s+)?class\s+(\w+)(?:<(?:[^<>]|<(?:[^<>]|<(?:[^<>]|<[^<>]*>)*>)*>)*>)?(?:\s*\(([^)]*)\))?(?:\s*:\s*(.+?))?\s*\{/,
     );
     if (classMatch) {
       const endLine = findBlockEnd(lines, i);

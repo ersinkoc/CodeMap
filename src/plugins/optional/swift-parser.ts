@@ -447,8 +447,6 @@ function parseSwift(content: string, filePath: string): FileAnalysis {
       const endLine = findBlockEnd(lines, i);
       const bodyLines = lines.slice(i + 1, endLine);
 
-      const decorators =
-        pendingAnnotations.length > 0 ? [...pendingAnnotations] : undefined;
       pendingAnnotations = [];
 
       interfaces.push({
@@ -480,8 +478,6 @@ function parseSwift(content: string, filePath: string): FileAnalysis {
       const endLine = findBlockEnd(lines, i);
       const bodyLines = lines.slice(i + 1, endLine);
 
-      const decorators =
-        pendingAnnotations.length > 0 ? [...pendingAnnotations] : undefined;
       pendingAnnotations = [];
 
       structs.push({
@@ -499,7 +495,7 @@ function parseSwift(content: string, filePath: string): FileAnalysis {
     // ─── Enum ─────────────────────────────────────────────
     const enumMatch = trimmed.match(
       new RegExp(
-        `^${ACCESS_PREFIX}(?:indirect\\s+)?enum\\s+(\\w+)(?:<[^>]*>)?(?:\\s*:\\s*(.+?))?\\s*\\{`,
+        `^${ACCESS_PREFIX}(?:indirect\\s+)?enum\\s+(\\w+)(?:<(?:[^<>]|<(?:[^<>]|<(?:[^<>]|<[^<>]*>)*>)*>)*>)?(?:\\s*:\\s*(.+?))?\\s*\\{`,
       ),
     );
     if (enumMatch) {
@@ -551,7 +547,7 @@ function parseSwift(content: string, filePath: string): FileAnalysis {
     // ─── Struct ───────────────────────────────────────────
     const structMatch = trimmed.match(
       new RegExp(
-        `^${ACCESS_PREFIX}struct\\s+(\\w+)(?:<[^>]*>)?(?:\\s*:\\s*(.+?))?\\s*\\{`,
+        `^${ACCESS_PREFIX}struct\\s+(\\w+)(?:<(?:[^<>]|<(?:[^<>]|<(?:[^<>]|<[^<>]*>)*>)*>)*>)?(?:\\s*:\\s*(.+?))?\\s*\\{`,
       ),
     );
     if (structMatch) {
@@ -565,8 +561,6 @@ function parseSwift(content: string, filePath: string): FileAnalysis {
       const endLine = findBlockEnd(lines, i);
       const bodyLines = lines.slice(i + 1, endLine);
 
-      const decorators =
-        pendingAnnotations.length > 0 ? [...pendingAnnotations] : undefined;
       pendingAnnotations = [];
 
       structs.push({
@@ -584,7 +578,7 @@ function parseSwift(content: string, filePath: string): FileAnalysis {
     // ─── Class ────────────────────────────────────────────
     const classMatch = trimmed.match(
       new RegExp(
-        `^${ACCESS_PREFIX}(?:final\\s+)?class\\s+(\\w+)(?:<[^>]*>)?(?:\\s*:\\s*(.+?))?\\s*\\{`,
+        `^${ACCESS_PREFIX}(?:final\\s+)?class\\s+(\\w+)(?:<(?:[^<>]|<(?:[^<>]|<(?:[^<>]|<[^<>]*>)*>)*>)*>)?(?:\\s*:\\s*(.+?))?\\s*\\{`,
       ),
     );
     if (classMatch) {

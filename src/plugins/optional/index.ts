@@ -14,7 +14,7 @@ export { createMarkdownFormatterPlugin } from './markdown-formatter.js';
 export { createLlmsTxtFormatterPlugin } from './llms-txt-formatter.js';
 export { createComplexityPlugin, calculateComplexity } from './complexity.js';
 export { createIgnorePlugin } from './ignore.js';
-export { createIncrementalPlugin, getIncrementalFiles } from './incremental.js';
+export { createIncrementalPlugin } from './incremental.js';
 export { createGitHooksPlugin, installHook, uninstallHook } from './git-hooks.js';
 export { createClaudeMdPlugin, injectIntoClaudeMd } from './claude-md.js';
 export { createMonorepoPlugin, detectWorkspaces } from './monorepo.js';

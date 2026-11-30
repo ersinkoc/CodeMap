@@ -256,7 +256,7 @@ describe('createFileWatcher', () => {
     expect(slowScan).toHaveBeenCalledTimes(1);
 
     // Resolve the first scan
-    if (scanResolve) scanResolve();
+    (scanResolve as (() => void) | null)?.();
     await vi.advanceTimersByTimeAsync(0);
 
     watcher.close();
@@ -278,7 +278,7 @@ describe('createFileWatcher', () => {
     watcher.close();
   });
 
-  it('should swallow listener errors in change handler', async () => {
+  it('should report change-listener errors to error listeners and keep notifying', async () => {
     const kernel = createMockKernel();
     const watcher = createFileWatcher(kernel, mockConfig, 100);
 
@@ -286,9 +286,11 @@ describe('createFileWatcher', () => {
       throw new Error('Listener error');
     });
     const normalListener = vi.fn();
+    const errorListener = vi.fn();
 
     watcher.on('change', throwingListener);
     watcher.on('change', normalListener);
+    watcher.on('error', errorListener);
 
     if (watchCallback) {
       watchCallback('change', 'test.ts');
@@ -296,11 +298,72 @@ describe('createFileWatcher', () => {
 
     await vi.advanceTimersByTimeAsync(150);
 
-    // Both should have been called, error from first should be swallowed
     expect(throwingListener).toHaveBeenCalled();
     // The second listener still gets called
     expect(normalListener).toHaveBeenCalled();
+    // ...and the failure is not silently lost (0.2.0 swallowed it)
+    expect(errorListener).toHaveBeenCalledWith(expect.objectContaining({ message: 'Listener error' }));
     watcher.close();
+  });
+
+  it('rescans for changes that arrive while a scan is running (0.2.0 dropped them)', async () => {
+    let release!: () => void;
+    const scan = vi
+      .fn()
+      .mockImplementationOnce(() => new Promise((r) => { release = () => r(createMockResult()); }))
+      .mockResolvedValue(createMockResult());
+    const kernel = createMockKernel({ scan } as Partial<Kernel>);
+    const watcher = createFileWatcher(kernel, mockConfig, 100);
+    const changes: string[][] = [];
+    watcher.on('change', (e) => changes.push([...e.changedFiles]));
+
+    watchCallback!('change', 'a.ts');
+    await vi.advanceTimersByTimeAsync(150); // first scan starts and blocks
+    expect(scan).toHaveBeenCalledTimes(1);
+
+    watchCallback!('change', 'b.ts'); // arrives mid-scan
+    await vi.advanceTimersByTimeAsync(150);
+    expect(scan).toHaveBeenCalledTimes(1);
+
+    release();
+    await vi.advanceTimersByTimeAsync(150);
+    expect(scan).toHaveBeenCalledTimes(2);
+    expect(changes).toEqual([['a.ts'], ['b.ts']]);
+    watcher.close();
+  });
+
+  it('ignores events from the output directory and ignored paths (no regeneration loop)', async () => {
+    const kernel = createMockKernel();
+    const config: CodemapConfig = { root: '/proj', output: '/proj/out-dir', format: 'compact', ignore: ['generated'] };
+    const watcher = createFileWatcher(kernel, config, 100);
+
+    for (const f of ['out-dir/map.txt', 'out-dir', 'node_modules/x/index.js', '.git/index', 'generated/a.ts', 'src/generated/b.ts']) {
+      watchCallback!('change', f);
+    }
+    await vi.advanceTimersByTimeAsync(150);
+    expect(kernel.scan).not.toHaveBeenCalled();
+
+    watchCallback!('change', 'src\\real.ts');
+    await vi.advanceTimersByTimeAsync(150);
+    expect(kernel.scan).toHaveBeenCalledTimes(1);
+    watcher.close();
+  });
+
+  it('does not rescan after close()', async () => {
+    let release!: () => void;
+    const scan = vi
+      .fn()
+      .mockImplementationOnce(() => new Promise((r) => { release = () => r(createMockResult()); }))
+      .mockResolvedValue(createMockResult());
+    const kernel = createMockKernel({ scan } as Partial<Kernel>);
+    const watcher = createFileWatcher(kernel, mockConfig, 100);
+    watchCallback!('change', 'a.ts');
+    await vi.advanceTimersByTimeAsync(150);
+    watchCallback!('change', 'b.ts');
+    watcher.close();
+    release();
+    await vi.advanceTimersByTimeAsync(500);
+    expect(scan).toHaveBeenCalledTimes(1);
   });
 
   it('close should clear all listeners and timers', () => {

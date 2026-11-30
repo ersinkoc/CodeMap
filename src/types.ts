@@ -302,6 +302,7 @@ export type KernelEvent =
 
 export type EventListener = (...args: unknown[]) => void;
 
+// eslint-disable-next-line @typescript-eslint/no-unused-vars -- type parameter kept for API compatibility
 export interface CodemapKernel<TContext = CodemapContext> {
   registerParser(parser: LanguageParser): void;
   registerFormatter(formatter: OutputFormatter): void;

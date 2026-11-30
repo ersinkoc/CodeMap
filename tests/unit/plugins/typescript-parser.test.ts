@@ -283,7 +283,7 @@ export class MyService {
     expect(iface.generics).toContain('T');
     expect(iface.extends).toContain('Base');
     expect(iface.methods).toHaveLength(1);
-    expect(iface.methods[0]!.name).toBe('findById');
+    expect(iface.methods![0]!.name).toBe('findById');
   });
 
   it('should extract type alias with generics', () => {
@@ -581,8 +581,8 @@ export function run(): void { }`;
 
     expect(result.interfaces).toHaveLength(1);
     expect(result.interfaces[0]!.methods).toHaveLength(1);
-    expect(result.interfaces[0]!.methods[0]!.name).toBe('find');
-    expect(result.interfaces[0]!.methods[0]!.returnType).toContain('Promise');
+    expect(result.interfaces[0]!.methods![0]!.name).toBe('find');
+    expect(result.interfaces[0]!.methods![0]!.returnType).toContain('Promise');
   });
 
   it('should handle enum with values assigned', () => {

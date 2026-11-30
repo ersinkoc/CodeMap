@@ -7,11 +7,12 @@
  */
 
 import { watch, type FSWatcher } from 'node:fs';
-import { join } from 'node:path';
+import { relative } from 'node:path';
+import { shouldIgnore, DEFAULT_IGNORE_PATTERNS } from './utils/glob-matcher.js';
+import { readIgnorePatterns } from './scanner.js';
 import type {
   CodemapConfig,
   CodemapWatcher,
-  ScanResult,
   WatchEvent,
 } from './types.js';
 import type { Kernel } from './kernel.js';
@@ -48,9 +49,44 @@ export function createFileWatcher(
   let debounceTimer: ReturnType<typeof setTimeout> | null = null;
   const changedFiles: Set<string> = new Set();
   let isScanning = false;
+  let closed = false;
+
+  // Events for ignored paths (node_modules, .git, …) and for the output
+  // directory are dropped: writing the map into a watched root must not
+  // trigger another regeneration.
+  const ignorePatterns = [
+    ...DEFAULT_IGNORE_PATTERNS,
+    ...readIgnorePatterns(config.root),
+    ...(config.ignore ?? []),
+  ];
+  const outputRel = relative(config.root, config.output).replace(/\\/g, '/');
+  const outputInsideRoot = outputRel !== '' && !outputRel.startsWith('..') && !/^[A-Za-z]:|^\//.test(outputRel);
+
+  function isRelevant(filename: string): boolean {
+    const rel = filename.replace(/\\/g, '/');
+    if (outputInsideRoot && (rel === outputRel || rel.startsWith(outputRel + '/'))) {
+      return false;
+    }
+    const parts = rel.split('/');
+    for (let i = 1; i <= parts.length; i++) {
+      if (shouldIgnore(parts.slice(0, i).join('/'), ignorePatterns)) return false;
+    }
+    return true;
+  }
+
+  function emitError(err: unknown): void {
+    const error = err instanceof Error ? err : new Error(String(err));
+    for (const listener of errorListeners) {
+      try {
+        listener(error);
+      } catch {
+        // An error listener must not break the watcher loop
+      }
+    }
+  }
 
   async function handleChange(): Promise<void> {
-    if (isScanning) return;
+    if (isScanning || closed) return;
     isScanning = true;
 
     try {
@@ -68,34 +104,39 @@ export function createFileWatcher(
       for (const listener of changeListeners) {
         try {
           listener(event);
-        } catch {
-          // Swallow listener errors
+        } catch (err) {
+          // A failing change listener (e.g. cannot write the map) is reported
+          // to error listeners instead of disappearing.
+          emitError(err);
         }
       }
     } catch (err) {
-      const error = err instanceof Error ? err : new Error(String(err));
-      for (const listener of errorListeners) {
-        try {
-          listener(error);
-        } catch {
-          // Swallow
-        }
-      }
+      emitError(err);
     } finally {
       isScanning = false;
+      // Changes that arrived while scanning were queued; rescan for them
+      // instead of silently dropping them.
+      if (changedFiles.size > 0 && !closed) {
+        scheduleTimer();
+      }
     }
   }
 
-  function scheduleRegen(filename: string): void {
-    changedFiles.add(filename);
-
+  function scheduleTimer(): void {
     if (debounceTimer) {
       clearTimeout(debounceTimer);
     }
-
     debounceTimer = setTimeout(() => {
+      debounceTimer = null;
       void handleChange();
     }, debounceMs);
+  }
+
+  function scheduleRegen(filename: string): void {
+    if (!isRelevant(filename)) return;
+    changedFiles.add(filename.replace(/\\/g, '/'));
+    if (isScanning) return; // picked up when the running scan finishes
+    scheduleTimer();
   }
 
   // Start watching
@@ -136,6 +177,7 @@ export function createFileWatcher(
       }
     },
     close(): void {
+      closed = true;
       if (debounceTimer) {
         clearTimeout(debounceTimer);
       }

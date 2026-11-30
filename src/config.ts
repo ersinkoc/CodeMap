@@ -1,12 +1,18 @@
 /**
  * Configuration loader with cascade resolution.
  *
- * Priority: CLI flags > codemap.config.ts > package.json#codemap > .codemaprc > defaults
+ * Priority: CLI flags > codemap.config.{ts,mts,js,mjs} > package.json#codemap > .codemaprc > defaults
+ *
+ * Module config files are executed, so they are only loaded by
+ * {@link loadConfigAsync} (used by the CLI). The synchronous {@link loadConfig}
+ * reads `.codemaprc`, `package.json#codemap` and a JSON-literal
+ * `codemap.config.js`.
  * @module
  */
 
 import { existsSync, readFileSync } from 'node:fs';
 import { join, resolve } from 'node:path';
+import { pathToFileURL } from 'node:url';
 import type { CodemapConfig, FormatType, ScanOptions } from './types.js';
 import { ConfigError } from './errors.js';
 
@@ -119,6 +125,11 @@ export function scanOptionsToConfig(
 function validateConfig(config: Partial<CodemapConfig>): void {
   if (config.format !== undefined) {
     const formats = Array.isArray(config.format) ? config.format : [config.format];
+    if (formats.length === 0) {
+      throw new ConfigError('At least one output format is required', {
+        validFormats: [...VALID_FORMATS],
+      });
+    }
     for (const f of formats) {
       if (!VALID_FORMATS.has(f)) {
         throw new ConfigError(`Invalid format type: ${f}`, { validFormats: [...VALID_FORMATS] });
@@ -144,11 +155,24 @@ function loadRcConfig(cwd: string): Partial<CodemapConfig> {
   const rcPath = join(cwd, '.codemaprc');
   if (!existsSync(rcPath)) return {};
 
+  let content: string;
   try {
-    const content = readFileSync(rcPath, 'utf-8');
-    return JSON.parse(content) as Partial<CodemapConfig>;
+    content = readFileSync(rcPath, 'utf-8');
   } catch {
     return {};
+  }
+  try {
+    const parsed = JSON.parse(content) as unknown;
+    if (!parsed || typeof parsed !== 'object' || Array.isArray(parsed)) {
+      throw new Error('expected a JSON object');
+    }
+    return parsed as Partial<CodemapConfig>;
+  } catch (err) {
+    // A broken config file must not be silently replaced by defaults.
+    throw new ConfigError(
+      `Invalid .codemaprc: ${err instanceof Error ? err.message : String(err)}`,
+      { path: rcPath },
+    );
   }
 }
 
@@ -194,12 +218,83 @@ function loadConfigFile(cwd: string): Partial<CodemapConfig> {
   return {};
 }
 
+/** Module config file names, in lookup order. */
+export const CONFIG_FILE_NAMES: readonly string[] = [
+  'codemap.config.ts',
+  'codemap.config.mts',
+  'codemap.config.js',
+  'codemap.config.mjs',
+];
+
+/**
+ * Load a `codemap.config.{ts,mts,js,mjs}` module (default export) from `cwd`.
+ *
+ * TypeScript config files rely on Node's built-in type stripping
+ * (Node 22.18+ / 23.6+); on older runtimes use `codemap.config.mjs`.
+ *
+ * @param cwd - Directory to look in
+ * @returns The exported configuration, or an empty object when no file exists
+ * @throws {ConfigError} When the file exists but cannot be loaded or is invalid
+ */
+export async function loadConfigModule(cwd: string): Promise<Partial<CodemapConfig>> {
+  for (const name of CONFIG_FILE_NAMES) {
+    const filePath = join(cwd, name);
+    if (!existsSync(filePath)) continue;
+
+    let mod: { default?: unknown };
+    try {
+      mod = (await import(pathToFileURL(filePath).href)) as { default?: unknown };
+    } catch (err) {
+      throw new ConfigError(
+        `Failed to load ${name}: ${err instanceof Error ? err.message : String(err)}`,
+        { path: filePath },
+      );
+    }
+    const value = mod.default;
+    if (!value || typeof value !== 'object' || Array.isArray(value)) {
+      throw new ConfigError(`${name} must have a default export with a configuration object`, {
+        path: filePath,
+      });
+    }
+    const config = value as Partial<CodemapConfig>;
+    validateConfig(config);
+    return config;
+  }
+  return {};
+}
+
+/**
+ * Load configuration including `codemap.config.{ts,mts,js,mjs}` modules.
+ *
+ * @param cwd - Current working directory
+ * @param overrides - CLI flag overrides (highest priority)
+ * @returns Fully resolved configuration
+ */
+export async function loadConfigAsync(
+  cwd: string,
+  overrides?: Partial<CodemapConfig>,
+): Promise<CodemapConfig> {
+  const moduleConfig = await loadConfigModule(cwd);
+  return loadConfig(cwd, { ...moduleConfig, ...overrides });
+}
+
 /**
  * Parse format string from CLI (comma-separated).
+ *
+ * @throws {ConfigError} When a format name is unknown or none is given
  */
 export function parseFormatString(formatStr: string): FormatType[] {
-  return formatStr
+  const parts = formatStr
     .split(',')
     .map((f) => f.trim())
-    .filter((f): f is FormatType => VALID_FORMATS.has(f));
+    .filter(Boolean);
+  for (const f of parts) {
+    if (!VALID_FORMATS.has(f)) {
+      throw new ConfigError(`Invalid format type: ${f}`, { validFormats: [...VALID_FORMATS] });
+    }
+  }
+  if (parts.length === 0) {
+    throw new ConfigError('No output format given', { validFormats: [...VALID_FORMATS] });
+  }
+  return parts as FormatType[];
 }

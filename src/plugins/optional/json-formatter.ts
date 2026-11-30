@@ -39,6 +39,14 @@ function formatJson(result: ScanResult): string {
       })),
       dependencyGraph: result.dependencyGraph,
       ...(result.analysis && { analysis: result.analysis }),
+      ...(result.workspaces && {
+        workspaces: Object.fromEntries(
+          Object.entries(result.workspaces).map(([name, ws]) => [
+            name,
+            { stats: ws.stats, files: ws.files.map((f) => f.path) },
+          ]),
+        ),
+      }),
     },
     null,
     2,

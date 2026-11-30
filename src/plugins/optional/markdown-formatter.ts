@@ -12,12 +12,13 @@ import type {
   FileAnalysis,
   FunctionInfo,
 } from '../../types.js';
+import { displayRoot } from '../../utils/display-path.js';
 
 function formatMarkdown(result: ScanResult): string {
   const lines: string[] = [];
   const date = result.timestamp.split('T')[0] ?? result.timestamp;
 
-  lines.push(`# Codemap — ${result.root}`);
+  lines.push(`# Codemap — ${displayRoot(result.root)}`);
   lines.push('');
   lines.push(
     `> Generated: ${date} | Files: ${result.stats.fileCount} | LOC: ${result.stats.totalLoc.toLocaleString()} | ~${result.stats.totalTokens.toLocaleString()} tokens`,

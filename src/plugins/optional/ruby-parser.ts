@@ -19,7 +19,6 @@ import type {
   LanguageParser,
 } from '../../types.js';
 import { stripComments } from '../../utils/comment-stripper.js';
-import { truncateType, simplifyType } from '../../utils/type-truncator.js';
 import { estimateTokens, countLoc } from '../../token-estimator.js';
 
 // ─── Ruby Block Keywords ──────────────────────────────────────────

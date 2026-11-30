@@ -1,6 +1,6 @@
 {
   "name": "@oxog/codemap",
-  "version": "0.2.0",
+  "version": "0.3.0",
   "description": "AST-based codebase structure extractor for token-efficient LLM navigation",
   "type": "module",
   "main": "./dist/index.cjs",
@@ -29,7 +29,8 @@
         "types": "./dist/plugins/index.d.cts",
         "default": "./dist/plugins/index.cjs"
       }
-    }
+    },
+    "./package.json": "./package.json"
   },
   "files": [
     "dist",
@@ -41,10 +42,12 @@
     "test": "vitest run",
     "test:watch": "vitest",
     "test:coverage": "vitest run --coverage",
-    "lint": "eslint src/",
+    "lint": "eslint src tests --max-warnings=0",
     "format": "prettier --write .",
-    "typecheck": "tsc --noEmit",
-    "prepublishOnly": "npm run build && npm run test:coverage"
+    "typecheck": "tsc --noEmit && tsc --noEmit -p tsconfig.test.json",
+    "test:package": "node scripts/check-package.mjs",
+    "check": "npm run lint && npm run typecheck && npm run test:coverage",
+    "prepublishOnly": "npm run check && npm run build && npm run test:package"
   },
   "keywords": [
     "codemap",
@@ -68,22 +71,24 @@
   "license": "MIT",
   "repository": {
     "type": "git",
-    "url": "git+https://github.com/ersinkoc/codemap.git"
+    "url": "git+https://github.com/ersinkoc/CodeMap.git"
   },
   "bugs": {
-    "url": "https://github.com/ersinkoc/codemap/issues"
+    "url": "https://github.com/ersinkoc/CodeMap/issues"
   },
   "homepage": "https://codemap.oxog.dev",
   "engines": {
     "node": ">=22"
   },
   "devDependencies": {
+    "@eslint/js": "^9.39.5",
     "@types/node": "^22.0.0",
     "@vitest/coverage-v8": "^3.0.0",
     "eslint": "^9.0.0",
     "prettier": "^3.0.0",
     "tsup": "^8.0.0",
     "typescript": "^5.7.0",
+    "typescript-eslint": "^8.74.0",
     "vitest": "^3.0.0"
   }
 }

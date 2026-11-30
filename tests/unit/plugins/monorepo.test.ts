@@ -163,7 +163,7 @@ describe('Monorepo Plugin', () => {
     expect(result).toEqual([]);
   });
 
-  it('should call onInit to detect workspaces', async () => {
+  it('should attach per-workspace results after the scan', async () => {
     const dir = makeTempDir();
     const plugin = createMonorepoPlugin();
 
@@ -175,15 +175,29 @@ describe('Monorepo Plugin', () => {
       JSON.stringify({ name: 'root', workspaces: ['packages/*'] }),
     );
 
-    const context: any = {
-      config: { root: dir },
+    fs.writeFileSync(path.join(pkgDir, 'index.ts'), 'export const a = 1;');
+    const result: any = {
+      root: dir,
+      timestamp: 't',
+      files: [
+        { path: 'packages/a/index.ts', language: 'typescript', loc: 1, estimatedTokens: 5, imports: [{ from: 'lodash', names: ['map'], kind: 'external' }, { from: './x', names: ['x'], kind: 'internal' }], exports: [], functions: [], classes: [], interfaces: [], types: [], enums: [], constants: [] },
+        { path: 'tools/b.ts', language: 'typescript', loc: 2, estimatedTokens: 7, imports: [], exports: [], functions: [], classes: [], interfaces: [], types: [], enums: [], constants: [] },
+      ],
+      dependencyGraph: {},
+      externalDeps: {},
+      stats: { fileCount: 2, totalLoc: 3, totalTokens: 12, languageBreakdown: {}, scanDurationMs: 1, incremental: false },
     };
 
-    await plugin.onInit!(context);
+    await plugin.onScanComplete!(result);
 
-    // Workspaces should be set on context
-    expect(context['workspaces']).toBeDefined();
-    expect(context['workspaces'].length).toBeGreaterThanOrEqual(1);
+    // Per-workspace results are attached to the scan result
+    expect(Object.keys(result.workspaces)).toEqual(['packages/a']);
+    const ws = result.workspaces['packages/a'];
+    expect(ws.root).toBe(path.join(dir, 'packages/a'));
+    expect(ws.files.map((f: any) => f.path)).toEqual(['index.ts']);
+    expect(ws.stats).toMatchObject({ fileCount: 1, totalLoc: 1, totalTokens: 5 });
+    expect(ws.externalDeps.lodash).toEqual(['map']);
+    expect(ws.dependencyGraph['index.ts']).toEqual(['./x']);
   });
 
   it('should handle pnpm-workspace.yaml with quoted patterns', () => {
@@ -275,17 +289,15 @@ describe('Monorepo Plugin', () => {
     expect(result.some((w) => w.includes('my-pkg'))).toBe(true);
   });
 
-  it('should handle onInit with no workspaces found', async () => {
+  it('should leave workspaces undefined when none are found', async () => {
     const dir = makeTempDir();
     const plugin = createMonorepoPlugin();
 
-    const context: any = {
-      config: { root: dir },
-    };
+    const result: any = { root: dir, files: [], stats: { incremental: false } };
 
-    await plugin.onInit!(context);
+    await plugin.onScanComplete!(result);
 
     // No workspaces should be set
-    expect(context['workspaces']).toBeUndefined();
+    expect(result.workspaces).toBeUndefined();
   });
 });

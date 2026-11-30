@@ -1,6 +1,6 @@
 import { describe, it, expect, vi, afterEach } from 'vitest';
 import { join } from 'node:path';
-import { mkdtempSync, writeFileSync, rmSync } from 'node:fs';
+import { mkdtempSync, writeFileSync, rmSync, symlinkSync, mkdirSync } from 'node:fs';
 import { tmpdir } from 'node:os';
 
 // Store original implementations
@@ -51,23 +51,33 @@ describe('scanDirectory - error handling with mocks', () => {
     rmSync(tempDir, { recursive: true, force: true });
   });
 
-  it('should skip entries that fail statSync', () => {
+  it('should skip symlinks whose target cannot be stat-ed (dangling links)', () => {
     const tempDir = mkdtempSync(join(tmpdir(), 'codemap-statfail-'));
     writeFileSync(join(tempDir, 'good.ts'), 'export const a = 1;');
-    writeFileSync(join(tempDir, 'bad.ts'), 'export const b = 2;');
+    symlinkSync(join(tempDir, 'missing-target.ts'), join(tempDir, 'bad.ts'));
 
-    const origStatSync = actualFs.statSync;
-    (fs.statSync as any).mockImplementation((path: any, ...args: any[]) => {
-      if (typeof path === 'string' && path.replace(/\\/g, '/').endsWith('bad.ts')) {
-        throw new Error('Stat failed');
+    const files = scanDirectory(tempDir);
+    expect(files.map((f) => f.relativePath)).toEqual(['good.ts']);
+
+    rmSync(tempDir, { recursive: true, force: true });
+  });
+
+  it('should skip directories that cannot be read', () => {
+    const tempDir = mkdtempSync(join(tmpdir(), 'codemap-readdirfail-'));
+    writeFileSync(join(tempDir, 'good.ts'), 'export const a = 1;');
+    mkdirSync(join(tempDir, 'locked'));
+    writeFileSync(join(tempDir, 'locked', 'hidden.ts'), 'export const h = 1;');
+
+    const origReaddirSync = actualFs.readdirSync;
+    (fs.readdirSync as any).mockImplementation((path: any, ...args: any[]) => {
+      if (typeof path === 'string' && path.replace(/\\/g, '/').endsWith('/locked')) {
+        throw new Error('EACCES');
       }
-      return (origStatSync as any)(path, ...args);
+      return (origReaddirSync as any)(path, ...args);
     });
 
     const files = scanDirectory(tempDir);
-    // Only the good file should be returned
-    expect(files.length).toBe(1);
-    expect(files[0]!.relativePath).toBe('good.ts');
+    expect(files.map((f) => f.relativePath)).toEqual(['good.ts']);
 
     rmSync(tempDir, { recursive: true, force: true });
   });

@@ -29,7 +29,6 @@
 
 import { resolve } from 'node:path';
 import type {
-  CodemapConfig,
   CodemapPlugin,
   ScanOptions,
   ScanResult,

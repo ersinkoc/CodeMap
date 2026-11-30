@@ -12,6 +12,7 @@ import type {
   FileAnalysis,
   FunctionInfo,
 } from '../../types.js';
+import { displayRoot } from '../../utils/display-path.js';
 
 function formatLlmsTxt(result: ScanResult): string {
   const lines: string[] = [];
@@ -19,7 +20,7 @@ function formatLlmsTxt(result: ScanResult): string {
 
   lines.push('# Codebase Map');
   lines.push('');
-  lines.push(`> Structural map of ${result.root}`);
+  lines.push(`> Structural map of ${displayRoot(result.root)}`);
   lines.push(`> ${result.stats.fileCount} files | ${result.stats.totalLoc.toLocaleString()} LOC | ~${result.stats.totalTokens.toLocaleString()} tokens`);
   lines.push(`> Generated: ${date}`);
   lines.push('');

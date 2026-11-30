@@ -1,7 +1,15 @@
-import { describe, it, expect, vi, beforeEach } from 'vitest';
-import { defineConfig, loadConfig, parseFormatString, scanOptionsToConfig, DEFAULT_CONFIG } from '../../src/config.js';
+import { describe, it, expect, beforeEach, afterEach } from 'vitest';
+import {
+  defineConfig,
+  loadConfig,
+  loadConfigAsync,
+  loadConfigModule,
+  parseFormatString,
+  scanOptionsToConfig,
+  DEFAULT_CONFIG,
+} from '../../src/config.js';
 import { ConfigError } from '../../src/errors.js';
-import { mkdtempSync, writeFileSync, rmSync } from 'node:fs';
+import { mkdtempSync, writeFileSync, rmSync, mkdirSync } from 'node:fs';
 import { join } from 'node:path';
 import { tmpdir } from 'node:os';
 
@@ -43,9 +51,10 @@ describe('parseFormatString', () => {
     expect(result).toEqual(['compact', 'json']);
   });
 
-  it('should filter invalid formats', () => {
-    const result = parseFormatString('compact,yaml,json,xml');
-    expect(result).toEqual(['compact', 'json']);
+  it('should reject unknown formats instead of silently dropping them', () => {
+    // Previously `--format=jsn` became [] and the CLI wrote no map at all.
+    expect(() => parseFormatString('compact,yaml,json')).toThrow(ConfigError);
+    expect(() => parseFormatString('jsn')).toThrow(/Invalid format type: jsn/);
   });
 
   it('should handle whitespace around formats', () => {
@@ -53,9 +62,8 @@ describe('parseFormatString', () => {
     expect(result).toEqual(['compact', 'json']);
   });
 
-  it('should return empty array for all-invalid input', () => {
-    const result = parseFormatString('yaml,xml,csv');
-    expect(result).toEqual([]);
+  it('should reject an empty format list', () => {
+    expect(() => parseFormatString(' , ')).toThrow(/No output format/);
   });
 });
 
@@ -120,11 +128,19 @@ describe('loadConfig', () => {
     expect(isAbsolute(config.root)).toBe(true);
   });
 
-  it('should ignore malformed .codemaprc file', () => {
+  it('should report a malformed .codemaprc instead of silently using defaults', () => {
     writeFileSync(join(tempDir, '.codemaprc'), 'not json{{{');
-    const config = loadConfig(tempDir);
-    // Should fall back to defaults, not throw
-    expect(config.format).toBe('compact');
+    expect(() => loadConfig(tempDir)).toThrow(ConfigError);
+    expect(() => loadConfig(tempDir)).toThrow(/Invalid \.codemaprc/);
+  });
+
+  it('should reject a .codemaprc that is not a JSON object', () => {
+    writeFileSync(join(tempDir, '.codemaprc'), '[1, 2]');
+    expect(() => loadConfig(tempDir)).toThrow(/expected a JSON object/);
+  });
+
+  it('should reject an empty format array', () => {
+    expect(() => loadConfig(tempDir, { format: [] })).toThrow(/At least one output format/);
   });
 
   it('should ignore package.json without codemap field', () => {
@@ -220,5 +236,73 @@ describe('scanOptionsToConfig', () => {
     });
     expect(result).not.toHaveProperty('incremental');
     expect(result).not.toHaveProperty('complexity');
+  });
+});
+
+describe('loadConfigAsync / loadConfigModule', () => {
+  let dir: string;
+
+  beforeEach(() => {
+    dir = mkdtempSync(join(tmpdir(), 'codemap-cfgmod-'));
+  });
+
+  afterEach(() => {
+    rmSync(dir, { recursive: true, force: true });
+  });
+
+  it('loads codemap.config.mjs (what `codemap init` generates)', async () => {
+    writeFileSync(join(dir, 'codemap.config.mjs'), "export default { root: './lib', format: ['json'] };\n");
+    const config = await loadConfigAsync(dir);
+    expect(config.root).toBe(join(dir, 'lib'));
+    expect(config.format).toEqual(['json']);
+  });
+
+  it('loads codemap.config.ts with a default export', async () => {
+    writeFileSync(
+      join(dir, 'codemap.config.ts'),
+      "const cfg: { root: string; complexity: boolean } = { root: './app', complexity: true };\nexport default cfg;\n",
+    );
+    const config = await loadConfigModule(dir);
+    expect(config).toEqual({ root: './app', complexity: true });
+  });
+
+  it('CLI overrides win over the config module, which wins over .codemaprc', async () => {
+    writeFileSync(join(dir, '.codemaprc'), JSON.stringify({ format: 'markdown', root: './rc' }));
+    writeFileSync(join(dir, 'codemap.config.mjs'), "export default { format: 'json', root: './mod' };\n");
+    const config = await loadConfigAsync(dir, { root: './cli' });
+    expect(config.format).toBe('json');
+    expect(config.root).toBe(join(dir, 'cli'));
+  });
+
+  it('returns {} when no config module exists', async () => {
+    expect(await loadConfigModule(dir)).toEqual({});
+  });
+
+  it('throws ConfigError for a module without a default object export', async () => {
+    writeFileSync(join(dir, 'codemap.config.mjs'), 'export const root = 1;\n');
+    await expect(loadConfigModule(dir)).rejects.toThrow(/must have a default export/);
+  });
+
+  it('throws ConfigError when the module fails to load', async () => {
+    writeFileSync(join(dir, 'codemap.config.mjs'), "throw new Error('boom');\n");
+    await expect(loadConfigModule(dir)).rejects.toThrow(ConfigError);
+    await expect(loadConfigModule(dir)).rejects.toThrow(/Failed to load codemap.config.mjs/);
+  });
+
+  it('validates the module config', async () => {
+    writeFileSync(join(dir, 'codemap.config.mjs'), "export default { format: 'yaml' };\n");
+    await expect(loadConfigModule(dir)).rejects.toThrow(/Invalid format type: yaml/);
+  });
+});
+
+describe('loadConfig edge cases', () => {
+  it('treats an unreadable .codemaprc (e.g. a directory) as absent', () => {
+    const d = mkdtempSync(join(tmpdir(), 'codemap-rcdir-'));
+    try {
+      mkdirSync(join(d, '.codemaprc'));
+      expect(loadConfig(d).format).toBe('compact');
+    } finally {
+      rmSync(d, { recursive: true, force: true });
+    }
   });
 });

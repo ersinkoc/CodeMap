@@ -25,7 +25,7 @@ const map = await scan('./src');
 - `.format(type)` - Set output format
 - `.ignore(...patterns)` - Add ignore patterns
 - `.languages([...])` - Restrict languages
-- `.incremental()` - Enable incremental scanning
+- `.incremental()` - Reuse parse results of unchanged files (content-hash cache in .codemap/cache.json)
 - `.withComplexity()` - Enable complexity scoring
 - `.withTokenCounts()` - Enable token estimation
 - `.watch()` - Start watching for changes
@@ -35,12 +35,14 @@ const map = await scan('./src');
 - `npx @oxog/codemap` - Scan with defaults
 - `npx @oxog/codemap --watch` - Watch mode
 - `npx @oxog/codemap --incremental` - Incremental scan
+- `npx @oxog/codemap . --monorepo` - Per-workspace results for a monorepo root
+- `npx @oxog/codemap stats ./lib` - File/line/token counts for a root
 - `npx @oxog/codemap inject` - Inject into CLAUDE.md
 - `npx @oxog/codemap hook install` - Git pre-commit hook
-- `npx @oxog/codemap init` - Initialize config
+- `npx @oxog/codemap init` - Create .codemapignore + codemap.config.mjs
 
 ### Languages
-typescript, go, python, rust, php, java, csharp (auto-detected by extension)
+typescript (.ts .tsx .js .jsx .mjs .mts .cjs .cts), go, python, rust, php, java, csharp, kotlin, swift, ruby, dart (auto-detected by extension)
 
 ### Formats
 compact (default), json, markdown, llms-txt
@@ -71,17 +73,18 @@ w.on('change', (e) => console.log(e.map.stats.totalTokens));
 
 ## Errors
 
-| Code | Meaning | Solution |
-|------|---------|----------|
-| ROOT_NOT_FOUND | Root directory doesn't exist | Check path |
-| NO_FILES_FOUND | No scannable files in root | Check ignore patterns |
-| PARSER_ERROR | Language parser failed on file | File may have syntax errors |
-| CONFIG_ERROR | Invalid configuration | Check config file format |
-| WATCH_ERROR | File watcher failed | Check permissions |
-| CACHE_CORRUPT | Incremental cache is invalid | Delete .codemap/cache.json |
-| GIT_NOT_FOUND | Git not available for incremental | Install git or use full scan |
+All errors extend `CodemapError` and carry a `code`:
+
+| Class | Code | Meaning |
+|-------|------|---------|
+| ScanError | SCAN_ERROR | Root missing or no scannable files in root (check ignore patterns) |
+| ConfigError | CONFIG_ERROR | Invalid format/language, malformed .codemaprc, or a config module that fails to load |
+| PluginError | PLUGIN_ERROR | Duplicate plugin, missing dependency, or install() threw |
+| ParserError | PARSER_ERROR | Language parser failure (files that fail to parse are kept with empty structure) |
+
+A corrupt or outdated .codemap/cache.json is ignored and rewritten.
 
 ## Links
 
 - Docs: https://codemap.oxog.dev
-- GitHub: https://github.com/ersinkoc/codemap
+- GitHub: https://github.com/ersinkoc/CodeMap

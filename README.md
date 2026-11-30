@@ -4,7 +4,7 @@ AST-based codebase structure extractor for token-efficient LLM navigation.
 
 Scans your codebase and produces a compact structural map — function signatures, class hierarchies, type definitions, dependency graphs — that fits into an LLM's context window at **10-25x fewer tokens** than reading raw source files.
 
-**v0.2.0** adds 4 new languages (Kotlin, Swift, Ruby, Dart), improves all 7 existing parsers with modern language features, and includes deep code analysis (reverse deps, circular deps, orphans, unused exports).
+**v0.3.0** makes the documented features real: incremental re-parsing, monorepo workspaces, config files and watch-mode map writing now work, and the parsers handle generic classes, nested generics, `export default`, regex literals and multi-line strings found in real code. See the [CHANGELOG](./CHANGELOG.md).
 
 ## Install
 
@@ -40,8 +40,8 @@ console.log(map.output);
 - **Zero Dependencies** — Everything built from scratch
 - **Plugin Architecture** — Micro-kernel with auto-detection
 - **Watch Mode** — Auto-regenerate on file changes
-- **Incremental Scanning** — Git diff-based selective re-parsing
-- **Monorepo Support** — pnpm/yarn/npm/turborepo workspaces
+- **Incremental Scanning** — Content-hash cache (`.codemap/cache.json`); unchanged files are not re-parsed
+- **Monorepo Support** — pnpm/yarn/npm workspaces (per-workspace results and a `## WORKSPACES` section)
 - **CLAUDE.md Integration** — Auto-inject map for AI coding assistants
 - **Git Hooks** — Pre-commit auto-generation
 - **Complexity Scoring** — Cyclomatic complexity per file
@@ -141,9 +141,17 @@ npx @oxog/codemap hook uninstall
 # Initialize config
 npx @oxog/codemap init
 
-# Show stats
+# Show stats (optionally for another root)
 npx @oxog/codemap stats
+npx @oxog/codemap stats ./lib
+
+# Monorepo: scan the workspace root
+npx @oxog/codemap . --monorepo
 ```
+
+Unknown options or formats are rejected (exit code 2 for usage errors, 1 for scan/config errors).
+Watch mode rewrites the files in `.codemap/` on every change; changes inside the output
+directory and ignored paths do not trigger a rescan.
 
 ### Custom Plugin
 
@@ -238,6 +246,13 @@ const map = await codemap().use(kotlinPlugin).scan();
 
 ## Configuration
 
+The CLI reads configuration from the current directory, in this priority order:
+command-line flags > `codemap.config.{ts,mts,js,mjs}` > `package.json#codemap` > `.codemaprc` (JSON) > defaults.
+`codemap init` creates a `codemap.config.mjs` and a `.codemapignore`.
+`codemap.config.ts` needs a Node version with built-in TypeScript type stripping (22.18+); use
+`codemap.config.mjs` otherwise. The `scan()` API reads `.codemaprc` and `package.json#codemap`
+(config modules are only executed by the CLI). A malformed `.codemaprc` is reported as a `ConfigError`.
+
 ```typescript
 // codemap.config.ts
 import { defineConfig } from '@oxog/codemap';
@@ -254,11 +269,18 @@ export default defineConfig({
 });
 ```
 
+### Ignoring files
+
+Besides the built-in ignores (`node_modules`, `dist`, tests, `*.d.ts`, …), patterns are read from
+`.codemapignore` in the project directory (where `codemap init` puts it) and in the scan root.
+Patterns follow gitignore syntax: `*`, `**`, `?`, `[abc]`, `!negation`, trailing `/` for
+directories, and a leading `/` to anchor a pattern to the directory of the ignore file.
+
 ## Supported Languages
 
 | Language | Extensions | Accuracy |
 |----------|-----------|----------|
-| TypeScript/JavaScript | `.ts` `.tsx` `.js` `.jsx` `.mjs` `.mts` | ~90% |
+| TypeScript/JavaScript | `.ts` `.tsx` `.js` `.jsx` `.mjs` `.mts` `.cjs` `.cts` | ~90% |
 | Go | `.go` | ~85% |
 | Python | `.py` | ~85% |
 | Rust | `.rs` | ~85% |
@@ -273,7 +295,7 @@ export default defineConfig({
 ## Links
 
 - [Documentation](https://codemap.oxog.dev)
-- [GitHub](https://github.com/ersinkoc/codemap)
+- [GitHub](https://github.com/ersinkoc/CodeMap)
 - [npm](https://www.npmjs.com/package/@oxog/codemap)
 
 ## License

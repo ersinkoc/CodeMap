@@ -98,7 +98,6 @@ function parseDartParams(paramsStr: string): ParamInfo[] {
     }
 
     // Remove `this.` prefix (constructor params)
-    const isThis = s.includes('this.');
     s = s.replace(/this\./, '');
 
     // Remove `super.` prefix
@@ -106,7 +105,7 @@ function parseDartParams(paramsStr: string): ParamInfo[] {
 
     // Handle default values: Type name = value or name = value
     const defaultMatch = s.match(/^(.+?)\s*=\s*(.+)$/);
-    let nameTypePart = defaultMatch ? defaultMatch[1]!.trim() : s;
+    const nameTypePart = defaultMatch ? defaultMatch[1]!.trim() : s;
     const defaultValue = defaultMatch ? defaultMatch[2]!.trim() : undefined;
 
     // Parse Type name or just name
@@ -272,7 +271,6 @@ function extractClassMembers(
     if (getterMatch) {
       const name = getterMatch[2]!;
       const endLine = trimmed.includes(';') ? i : findBlockEnd(bodyLines as string[], i);
-      const decorators = pendingDecorators.length > 0 ? [...pendingDecorators] : undefined;
       pendingDecorators = [];
 
       properties.push({
@@ -568,7 +566,7 @@ function parseDart(content: string, filePath: string): FileAnalysis {
     if (typedefMatch) {
       const name = typedefMatch[1]!;
       // Extract the full type definition
-      const defMatch = trimmed.match(/^typedef\s+\w+(?:<[^>]*>)?\s*=\s*(.+?)\s*;$/);
+      const defMatch = trimmed.match(/^typedef\s+\w+(?:<(?:[^<>]|<(?:[^<>]|<(?:[^<>]|<[^<>]*>)*>)*>)*>)?\s*=\s*(.+?)\s*;$/);
       const typeStr = defMatch ? defMatch[1]! : 'unknown';
 
       types.push({
@@ -644,7 +642,7 @@ function parseDart(content: string, filePath: string): FileAnalysis {
 
     // ─── Classes (abstract, sealed, base, final, interface) ─
     const classMatch = trimmed.match(
-      /^(abstract\s+|sealed\s+)?(base\s+|final\s+|interface\s+)?class\s+(\w+)(?:<[^>]*>)?(?:\s+extends\s+([\w<>.]+))?(?:\s+with\s+(.+?))?(?:\s+implements\s+(.+?))?\s*\{/,
+      /^(abstract\s+|sealed\s+)?(base\s+|final\s+|interface\s+)?class\s+(\w+)(?:<(?:[^<>]|<(?:[^<>]|<(?:[^<>]|<[^<>]*>)*>)*>)*>)?(?:\s+extends\s+([\w<>.]+))?(?:\s+with\s+(.+?))?(?:\s+implements\s+(.+?))?\s*\{/,
     );
     if (classMatch) {
       const isAbstract = !!classMatch[1]?.includes('abstract');
