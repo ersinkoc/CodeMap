@@ -186,6 +186,15 @@ describe('codemap CLI', () => {
     expect(stats).toMatchObject({ incremental: true, changedFiles: 0 });
   });
 
+  // The map is rewritten while the watcher runs; a read can hit a missing or partial file.
+  const mapIncludes = (dir: string, text: string): boolean => {
+    try {
+      return readFileSync(join(dir, '.codemap', 'map.txt'), 'utf-8').includes(text);
+    } catch {
+      return false;
+    }
+  };
+
   it('watch mode rewrites the map on disk when a file changes', async () => {
     const d = project({ 'a.ts': 'export function first() {}\n' });
     const child = spawn(process.execPath, [cli, '.', '--watch', '--debounce=50'], { cwd: d });
@@ -202,7 +211,9 @@ describe('codemap CLI', () => {
     try {
       await waitFor(() => out.includes('Waiting for changes'));
       writeFileSync(join(d, 'a.ts'), 'export function first() {}\nexport function second() {}\n');
-      await waitFor(() => readFileSync(join(d, '.codemap', 'map.txt'), 'utf-8').includes('second'));
+      await waitFor(() => mapIncludes(d, 'second'));
+      // The log line can arrive after the file is written
+      await waitFor(() => out.includes('Map updated'));
       // Writing into .codemap (inside the watched root) must not loop
       const updatesBefore = out.split('Map updated').length;
       await new Promise((r) => setTimeout(r, 400));
@@ -233,7 +244,8 @@ describe('codemap CLI', () => {
       await waitFor(() => out.includes('Waiting for changes'));
       expect(out).toContain('for changes (polling)...');
       writeFileSync(join(d, 'a.ts'), 'export function first() {}\nexport function second() {}\n');
-      await waitFor(() => readFileSync(join(d, '.codemap', 'map.txt'), 'utf-8').includes('second'));
+      await waitFor(() => mapIncludes(d, 'second'));
+      await waitFor(() => out.includes('Map updated'));
       expect(out).toContain('Map updated: 1 file(s) changed');
     } finally {
       child.kill('SIGINT');
