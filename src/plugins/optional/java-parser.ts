@@ -177,7 +177,7 @@ function parseJava(content: string, filePath: string): FileAnalysis {
 
     // ─── Records ──────────────────────────────────────────
     const recordMatch = trimmed.match(
-      /^(public\s+|protected\s+|private\s+)?(static\s+)?(final\s+)?record\s+(\w+)\s*\(([^)]*)\)/,
+      /^(public\s+|protected\s+|private\s+)?(static\s+)?(final\s+)?record\s+(\w+)\s*\(((?:[^()]|\((?:[^()]|\([^()]*\))*\))*)\)/,
     );
     if (recordMatch) {
       const endLine = findBlockEnd(lines, i);
@@ -343,12 +343,12 @@ function parseJavaParams(paramsStr: string): ParamInfo[] {
 function parseOneJavaParam(raw: string): ParamInfo | null {
   if (!raw) return null;
 
-  // Remove annotations like @NonNull, @Nullable
-  const cleaned = raw.replace(/@\w+\s*/g, '').trim();
+  // Remove annotations like @NonNull, @Size(max = 5)
+  const cleaned = raw.replace(/@[\w.]+(?:\s*\([^)]*\))?\s*/g, '').trim();
   if (!cleaned) return null;
 
   // Handle varargs: Type... name
-  const varargsMatch = cleaned.match(/^(final\s+)?([\w.<>,\s[\]]+?)\.\.\.\s+(\w+)$/);
+  const varargsMatch = cleaned.match(/^(final\s+)?([\w.<>,\s[\]?]+?)\.\.\.\s+(\w+)$/);
   if (varargsMatch) {
     return {
       name: '...' + varargsMatch[3]!,
@@ -357,7 +357,8 @@ function parseOneJavaParam(raw: string): ParamInfo | null {
   }
 
   // Type name  or  final Type name
-  const match = cleaned.match(/^(final\s+)?([\w.<>,\s[\]]+?)\s+(\w+)$/);
+  // `?` for wildcards: List<? extends T>
+  const match = cleaned.match(/^(final\s+)?([\w.<>,\s[\]?]+?)\s+(\w+)$/);
   if (!match) return null;
 
   return {
@@ -507,7 +508,7 @@ function extractInterfaceMethods(bodyLines: readonly string[]): FunctionInfo[] {
 
     // Interface method: [default] ReturnType name(params);
     const methodMatch = trimmed.match(
-      /^(default\s+)?(static\s+)?([\w.<>,[\]]+)\s+(\w+)\s*\(([^)]*)\)\s*[;{]/,
+      /^(default\s+)?(static\s+)?([\w.<>,[\]]+)\s+(\w+)\s*\(((?:[^()]|\((?:[^()]|\([^()]*\))*\))*)\)\s*[;{]/,
     );
     if (methodMatch) {
       const name = methodMatch[4]!;

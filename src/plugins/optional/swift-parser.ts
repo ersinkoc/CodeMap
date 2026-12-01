@@ -72,27 +72,13 @@ function parseSwiftParams(paramsStr: string): ParamInfo[] {
   if (!trimmed) return [];
 
   const params: ParamInfo[] = [];
-  let depth = 0;
-  let current = '';
-  const segments: string[] = [];
-
-  for (const ch of trimmed) {
-    if (ch === '(' || ch === '<' || ch === '[' || ch === '{') depth++;
-    else if (ch === ')' || ch === '>' || ch === ']' || ch === '}') depth--;
-
-    if (ch === ',' && depth === 0) {
-      segments.push(current.trim());
-      current = '';
-    } else {
-      current += ch;
-    }
-  }
-  if (current.trim()) segments.push(current.trim());
+  // Top-level commas only; the `>` of `->` does not close a bracket
+  const segments = splitTopLevel(trimmed);
 
   for (const seg of segments) {
     // [label] name: [inout] Type [= default]
     const match = seg.match(
-      /^(?:(\w+)\s+)?(\w+)\s*:\s*(?:inout\s+)?(.+?)(?:\s*=\s*.+)?$/,
+      /^(?:(\w+)\s+)?(\w+)\s*:\s*(?:inout\s+)?(.+?)(?:\s*=\s*.*)?$/,
     );
     if (match) {
       const name = match[2]!;
@@ -145,7 +131,7 @@ function extractSwiftMethods(bodyLines: readonly string[]): FunctionInfo[] {
     // init/deinit
     const initMatch = trimmed.match(
       new RegExp(
-        `^${ACCESS_PREFIX}(?:required\\s+|convenience\\s+)?init[?!]?\\s*\\(([^)]*)\\)`,
+        `^${ACCESS_PREFIX}(?:required\\s+|convenience\\s+)?init[?!]?\\s*\\(((?:[^()]|\\((?:[^()]|\\([^()]*\\))*\\))*)\\)`,
       ),
     );
     if (initMatch) {
@@ -196,7 +182,7 @@ function extractSwiftMethods(bodyLines: readonly string[]): FunctionInfo[] {
     // func
     const funcMatch = trimmed.match(
       new RegExp(
-        `^${ACCESS_PREFIX}(?:(static|class)\\s+)?(?:override\\s+)?(?:mutating\\s+)?func\\s+(\\w+)\\s*\\(([^)]*)\\)\\s*(.*)`,
+        `^${ACCESS_PREFIX}(?:(static|class)\\s+)?(?:override\\s+)?(?:mutating\\s+)?func\\s+(\\w+)\\s*\\(((?:[^()]|\\((?:[^()]|\\([^()]*\\))*\\))*)\\)\\s*(.*)`,
       ),
     );
     if (funcMatch) {
@@ -280,7 +266,7 @@ function extractProtocolMethods(bodyLines: readonly string[]): FunctionInfo[] {
     if (!trimmed) continue;
 
     // init
-    const initMatch = trimmed.match(/^(?:mutating\s+)?init[?!]?\s*\(([^)]*)\)/);
+    const initMatch = trimmed.match(/^(?:mutating\s+)?init[?!]?\s*\(((?:[^()]|\((?:[^()]|\([^()]*\))*\))*)\)/);
     if (initMatch) {
       methods.push({
         name: 'init',
@@ -294,7 +280,7 @@ function extractProtocolMethods(bodyLines: readonly string[]): FunctionInfo[] {
 
     // func
     const funcMatch = trimmed.match(
-      /^(?:(?:static|class)\s+)?(?:mutating\s+)?func\s+(\w+)\s*\(([^)]*)\)\s*(.*)/,
+      /^(?:(?:static|class)\s+)?(?:mutating\s+)?func\s+(\w+)\s*\(((?:[^()]|\((?:[^()]|\([^()]*\))*\))*)\)\s*(.*)/,
     );
     if (funcMatch) {
       const isMutating = trimmed.includes('mutating');
@@ -625,7 +611,7 @@ function parseSwift(content: string, filePath: string): FileAnalysis {
     // ─── Top-level init ───────────────────────────────────
     const topInitMatch = trimmed.match(
       new RegExp(
-        `^${ACCESS_PREFIX}(?:required\\s+|convenience\\s+)?init[?!]?\\s*\\(([^)]*)\\)`,
+        `^${ACCESS_PREFIX}(?:required\\s+|convenience\\s+)?init[?!]?\\s*\\(((?:[^()]|\\((?:[^()]|\\([^()]*\\))*\\))*)\\)`,
       ),
     );
     if (topInitMatch) {
@@ -655,7 +641,7 @@ function parseSwift(content: string, filePath: string): FileAnalysis {
     // ─── Top-level function ───────────────────────────────
     const funcMatch = trimmed.match(
       new RegExp(
-        `^${ACCESS_PREFIX}(?:(?:static|class)\\s+)?(?:override\\s+)?(?:mutating\\s+)?func\\s+(\\w+)\\s*\\(([^)]*)\\)\\s*(.*)`,
+        `^${ACCESS_PREFIX}(?:(?:static|class)\\s+)?(?:override\\s+)?(?:mutating\\s+)?func\\s+(\\w+)\\s*\\(((?:[^()]|\\((?:[^()]|\\([^()]*\\))*\\))*)\\)\\s*(.*)`,
       ),
     );
     if (funcMatch) {

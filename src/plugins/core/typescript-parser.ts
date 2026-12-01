@@ -33,7 +33,8 @@ import { estimateTokens, countLoc } from '../../token-estimator.js';
  * Regex source for a generic parameter/argument list with up to four levels of
  * nesting, e.g. `<T, U extends Record<string, Array<T>>>`.
  */
-const GENERIC = '<(?:[^<>]|<(?:[^<>]|<(?:[^<>]|<[^<>]*>)*>)*>)*>';
+// `=>` inside a type parameter (`<T extends (x: A) => B>`) does not close it
+const GENERIC = '<(?:=>|[^<>]|<(?:=>|[^<>]|<(?:=>|[^<>]|<(?:=>|[^<>])*>)*>)*>)*>';
 
 const ENUM_RE = /^(export\s+)?(?:declare\s+)?(const\s+)?enum\s+(\w+)/;
 const INTERFACE_RE = new RegExp(
@@ -93,6 +94,11 @@ function findBodyEnd(lines: readonly string[], lineIdx: number, header: string):
   const col = line.indexOf(header) + header.length - 1;
   /* v8 ignore next -- `header` is a match of this line and always ends with `{` */
   if (col < 0 || line[col] !== '{') return findBlockEnd(lines, lineIdx);
+  return blockEndFrom(lines, lineIdx, col);
+}
+
+/** Line closing the block whose `{` is at `lines[lineIdx][col]`. */
+function blockEndFrom(lines: readonly string[], lineIdx: number, col: number): number {
   let depth = 0;
   for (let i = lineIdx; i < lines.length; i++) {
     const text = i === lineIdx ? lines[i]!.slice(col) : lines[i]!;
@@ -108,21 +114,41 @@ function findBodyEnd(lines: readonly string[], lineIdx: number, header: string):
 }
 
 /**
+ * Line closing the body of the function or method starting on `startLine`:
+ * the block of the first `{` outside the parameter list and type parameters,
+ * so `{}` in parameter defaults or destructuring (`f(o = {})`) and
+ * `<T extends { id: string }>` are skipped. With `stopAtSemicolon`, a `;`
+ * before any body ends a body-less declaration on its own line.
+ */
+function functionBodyEnd(lines: readonly string[], startLine: number, stopAtSemicolon = false): number {
+  let parens = 0;
+  let angle = 0;
+  let seenParams = false;
+  for (let i = startLine; i < lines.length; i++) {
+    const line = lines[i]!;
+    for (let j = 0; j < line.length; j++) {
+      const ch = line[j]!;
+      if (!seenParams && ch === '<') angle++;
+      else if (!seenParams && ch === '>' && angle > 0 && line[j - 1] !== '=') angle--;
+      else if (angle > 0) continue;
+      else if (ch === '(') {
+        parens++;
+        seenParams = true;
+      } else if (ch === ')') parens--;
+      else if (parens === 0 && stopAtSemicolon && ch === ';') return i;
+      else if (parens === 0 && ch === '{') return blockEndFrom(lines, i, j);
+    }
+  }
+  return findBlockEnd(lines, startLine);
+}
+
+/**
  * End line of a function declaration: the line of its `;` for body-less
  * declarations (overload signatures, `declare function`), otherwise the line
  * closing its body.
  */
 function findFunctionEnd(lines: readonly string[], startLine: number): number {
-  let parens = 0;
-  for (let i = startLine; i < lines.length; i++) {
-    for (const ch of lines[i]!) {
-      if (ch === '(') parens++;
-      else if (ch === ')') parens--;
-      else if (parens === 0 && ch === ';') return i;
-      else if (parens === 0 && ch === '{') return findBlockEnd(lines, startLine);
-    }
-  }
-  return findBlockEnd(lines, startLine);
+  return functionBodyEnd(lines, startLine, true);
 }
 
 /**
@@ -351,8 +377,12 @@ function parseTypeScript(content: string, filePath: string): FileAnalysis {
     if (arrowMatch) {
       const name = arrowMatch[3]!;
       const isAsync = !!arrowMatch[5];
-      const endLine = findBlockEnd(lines, i);
       const fullSig = collectSignature(lines, i);
+      // A block body (`=> {`) ends with its block, skipping `{}` in the
+      // parameters; an expression body (`=> ({ … })`, `=> x`) keeps the
+      // plain brace scan
+      const afterArrow = fullSig.slice(fullSig.lastIndexOf('=>') + 2).trimStart();
+      const endLine = afterArrow.startsWith('{') ? functionBodyEnd(lines, i) : findBlockEnd(lines, i);
       const params = parseParams(fullSig);
       const typeAnnotation = arrowMatch[4];
       const returnType = typeAnnotation
@@ -570,12 +600,25 @@ function collectSignature(lines: readonly string[], startLine: number): string {
   let sig = '';
   let parenDepth = 0;
   let foundOpen = false;
+  // Type parameters before the list (`<T extends (...a: A[]) => R>`) hold
+  // parentheses and `=>` that belong to the type, not to the signature
+  let angle = 0;
 
-  for (let i = startLine; i < lines.length && i < startLine + 10; i++) {
+  for (let i = startLine; i < lines.length && i < startLine + 30; i++) {
     const line = lines[i]!;
     sig += (sig ? ' ' : '') + line.trim();
 
-    for (const ch of line) {
+    for (let j = 0; j < line.length; j++) {
+      const ch = line[j]!;
+      if (!foundOpen && ch === '<') {
+        angle++;
+        continue;
+      }
+      if (!foundOpen && ch === '>' && angle > 0 && line[j - 1] !== '=') {
+        angle--;
+        continue;
+      }
+      if (angle > 0) continue;
       if (ch === '(') {
         parenDepth++;
         foundOpen = true;
@@ -596,7 +639,7 @@ function collectSignature(lines: readonly string[], startLine: number): string {
       }
     }
 
-    if (line.includes('{') || line.includes('=>')) {
+    if (angle === 0 && parenDepth === 0 && (line.includes('{') || line.includes('=>'))) {
       return sig;
     }
   }
@@ -604,43 +647,54 @@ function collectSignature(lines: readonly string[], startLine: number): string {
   return sig;
 }
 
-function parseParams(signature: string): ParamInfo[] {
-  const parenMatch = signature.match(/\(([^)]*)\)/);
-  if (!parenMatch || !parenMatch[1]?.trim()) return [];
-
-  const paramsStr = parenMatch[1];
-  const params: ParamInfo[] = [];
-  let depth = 0;
-  let current = '';
-
-  for (const ch of paramsStr) {
-    if (ch === '<' || ch === '(' || ch === '{' || ch === '[') depth++;
-    else if (ch === '>' || ch === ')' || ch === '}' || ch === ']') depth--;
-
-    if (ch === ',' && depth === 0) {
-      const p = parseOneParam(current.trim());
-      if (p) params.push(p);
-      current = '';
-    } else {
-      current += ch;
+/**
+ * Text between the parameter list's parentheses: the first `(` outside type
+ * parameters (`f<T extends (x: A) => B>(…)`) up to its matching `)`, so
+ * function-typed parameters (`cb: (e: Event) => void`) are kept whole.
+ */
+function paramListText(signature: string): string | null {
+  let angle = 0;
+  let start = -1;
+  for (let i = 0; i < signature.length; i++) {
+    const ch = signature[i];
+    if (ch === '<') angle++;
+    else if (ch === '>' && signature[i - 1] !== '=' && angle > 0) angle--;
+    else if (ch === '(' && angle === 0) {
+      start = i;
+      break;
     }
   }
+  if (start === -1) return null;
+  let depth = 0;
+  for (let i = start; i < signature.length; i++) {
+    if (signature[i] === '(') depth++;
+    else if (signature[i] === ')' && --depth === 0) return signature.slice(start + 1, i);
+  }
+  return signature.slice(start + 1);
+}
 
-  const last = parseOneParam(current.trim());
-  if (last) params.push(last);
+function parseParams(signature: string): ParamInfo[] {
+  const paramsStr = paramListText(signature);
+  if (!paramsStr?.trim()) return [];
 
+  const params: ParamInfo[] = [];
+  for (const raw of splitTopLevel(paramsStr)) {
+    const p = parseOneParam(raw);
+    if (p) params.push(p);
+  }
   return params;
 }
 
+/** One parameter; `raw` is non-empty (parseParams drops empty parts). */
 function parseOneParam(raw: string): ParamInfo | null {
-  if (!raw) return null;
-
-  // Remove decorators
-  const cleaned = raw.replace(/^@\w+\s*(\(.*?\))?\s*/, '');
+  // Remove decorators and constructor parameter-property modifiers
+  const cleaned = raw
+    .replace(/^@\w+\s*(\(.*?\))?\s*/, '')
+    .replace(/^(?:(?:public|private|protected|readonly|override)\s+)+/, '');
   if (!cleaned) return null;
 
   // Handle destructured params: { a, b }: Type
-  const destructMatch = cleaned.match(/^(\{[^}]+\}|\[[^\]]+\])\s*(?::\s*(.+?))?(?:\s*=\s*(.+))?$/);
+  const destructMatch = cleaned.match(/^(\{[^}]+\}|\[[^\]]+\])\s*(?::\s*(.+?))?(?:\s*=(?!>)\s*(.+))?$/);
   if (destructMatch) {
     return {
       name: destructMatch[1]!,
@@ -650,8 +704,9 @@ function parseOneParam(raw: string): ParamInfo | null {
     };
   }
 
-  // name?: Type = default
-  const match = cleaned.match(/^(\.\.\.)?([\w$]+)(\?)?\s*(?::\s*(.+?))?(?:\s*=\s*(.+))?$/);
+  // name?: Type = default (a string default is blanked by the comment
+  // stripper, leaving `s =`; `=>` inside a function type is not a default)
+  const match = cleaned.match(/^(\.\.\.)?([\w$]+)(\?)?\s*(?::\s*(.+?))?(?:\s*(=)(?!>)\s*(.*))?$/);
   if (!match) return null;
 
   const name = (match[1] ?? '') + match[2]!;
@@ -659,18 +714,26 @@ function parseOneParam(raw: string): ParamInfo | null {
     name,
     type: match[4] ? truncateType(simplifyType(match[4])) : 'unknown',
     optional: !!match[3] || !!match[5],
-    defaultValue: match[5],
+    defaultValue: match[6] || undefined,
   };
 }
 
 function extractReturnType(signature: string): string {
-  // Find the closing paren, then look for : Type
+  // Find the parameter list's closing paren (skipping type parameters such as
+  // `<T extends (x: A) => B>`), then look for : Type
   let parenDepth = 0;
   let afterParen = -1;
+  let angle = 0;
+  let seenParams = false;
 
   for (let i = 0; i < signature.length; i++) {
-    if (signature[i] === '(') parenDepth++;
-    else if (signature[i] === ')') {
+    if (!seenParams && signature[i] === '<') angle++;
+    else if (!seenParams && signature[i] === '>' && angle > 0 && signature[i - 1] !== '=') angle--;
+    else if (angle > 0) continue;
+    else if (signature[i] === '(') {
+      parenDepth++;
+      seenParams = true;
+    } else if (signature[i] === ')') {
       parenDepth--;
       if (parenDepth === 0) {
         afterParen = i + 1;
@@ -776,14 +839,23 @@ function extractProperties(body: string): PropertyInfo[] {
 
 function extractClassMethods(bodyLines: readonly string[]): FunctionInfo[] {
   const methods: FunctionInfo[] = [];
+  // Members sit at the class body's own indentation; deeper lines belong to a
+  // member's body (e.g. a call such as `listener(delta)` inside an
+  // arrow-function property) and are never methods.
+  const indentOf = (l: string): number => /^\s*/.exec(l)![0].length;
+  // (the first member's indentation: multi-line template literals can hold
+  // less-indented lines)
+  const firstMember = bodyLines.find((l) => l.trim());
+  const memberIndent = firstMember === undefined ? 0 : indentOf(firstMember);
 
   for (let i = 0; i < bodyLines.length; i++) {
     const line = bodyLines[i]!;
     const trimmed = line.trim();
+    if (!trimmed || indentOf(line) !== memberIndent) continue;
 
     const methodMatch = trimmed.match(METHOD_RE);
     if (methodMatch && methodMatch[4] !== 'if' && methodMatch[4] !== 'for' && methodMatch[4] !== 'while') {
-      const endLine = findBlockEnd(bodyLines as string[], i);
+      const endLine = functionBodyEnd(bodyLines, i);
       const fullSig = collectSignature(bodyLines as string[], i);
       const params = parseParams(fullSig);
       const returnType = extractReturnType(fullSig);

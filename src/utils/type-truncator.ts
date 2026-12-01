@@ -44,6 +44,8 @@ export function simplifyType(type: string): string {
     .replace(/\s+/g, ' ')
     .replace(/\s*([<>,;{}[\]()])\s*/g, '$1')
     .replace(/,/g, ', ')
+    .replace(/=>/g, ' => ')
+    .replace(/->/g, ' -> ')
     .trim();
 }
 

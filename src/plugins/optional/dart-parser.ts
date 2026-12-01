@@ -50,69 +50,59 @@ function getDartScope(name: string): 'public' | 'private' {
  * Handles: (Type name, {required Type name, Type name = default}), [Type name]
  */
 function parseDartParams(paramsStr: string): ParamInfo[] {
-  let trimmed = paramsStr.trim();
-  if (!trimmed) return [];
-
-  // Dart uses {named params} and [optional positional params] at the top level.
-  // Flatten them by replacing the outermost {} and [] so commas are at depth 0.
-  trimmed = trimmed.replace(/^\{/, '').replace(/\}$/, '');
-  trimmed = trimmed.replace(/^\[/, '').replace(/\]$/, '');
-
-  // Also handle mixed: (Type positional, {Type named}) — flatten embedded { } / [ ]
-  // by replacing them while preserving their content.
-  trimmed = trimmed.replace(/\{([^}]*)\}/, '$1');
-  trimmed = trimmed.replace(/\[([^\]]*)\]/, '$1');
-  trimmed = trimmed.trim();
-  if (!trimmed) return [];
-
   const params: ParamInfo[] = [];
+
+  // Split at top-level commas, dropping the `{ … }` (named) and `[ … ]`
+  // (optional positional) group brackets and remembering which group each
+  // parameter is in. Brackets inside types and default values are kept.
+  const segments: { text: string; group: 'positional' | 'named' | 'optional' }[] = [];
+  let group: 'positional' | 'named' | 'optional' = 'positional';
   let depth = 0;
   let current = '';
-  const segments: string[] = [];
-
-  for (const ch of trimmed) {
-    if (ch === '(' || ch === '[' || ch === '{' || ch === '<') depth++;
-    else if (ch === ')' || ch === ']' || ch === '}' || ch === '>') depth--;
-
-    if (ch === ',' && depth === 0) {
-      segments.push(current.trim());
-      current = '';
-    } else {
-      current += ch;
+  const flush = (): void => {
+    if (current.trim()) segments.push({ text: current.trim(), group });
+    current = '';
+  };
+  for (let i = 0; i < paramsStr.length; i++) {
+    const ch = paramsStr[i]!;
+    if (depth === 0 && (ch === '{' || ch === '[') && !current.includes('=')) {
+      flush();
+      group = ch === '{' ? 'named' : 'optional';
+      continue;
     }
+    if (depth === 0 && (ch === '}' || ch === ']')) {
+      flush();
+      group = 'positional';
+      continue;
+    }
+    if (ch === '(' || ch === '<' || ch === '[' || ch === '{') depth++;
+    else if (ch === ')' || ch === ']' || ch === '}' || (ch === '>' && paramsStr[i - 1] !== '=' && paramsStr[i - 1] !== '-')) {
+      depth = Math.max(0, depth - 1);
+    }
+    if (ch === ',' && depth === 0) flush();
+    else current += ch;
   }
-  if (current.trim()) segments.push(current.trim());
+  flush();
 
   for (const seg of segments) {
-    let s = seg.trim();
-    if (!s) continue;
-
-    // Remove enclosing { } or [ ] from first/last segments
-    s = s.replace(/^[{[\s]+/, '').replace(/[}\]\s]+$/, '').trim();
-    if (!s) continue;
+    let s = seg.text;
 
     // Remove `required` keyword
-    const isRequired = s.startsWith('required ');
-    if (isRequired) {
-      s = s.replace(/^required\s+/, '');
-    }
+    const isRequired = /^required\s+/.test(s);
+    if (isRequired) s = s.replace(/^required\s+/, '');
 
-    // Remove `this.` prefix (constructor params)
-    s = s.replace(/this\./, '');
+    // Remove `this.` / `super.` prefixes (constructor params)
+    s = s.replace(/this\./, '').replace(/super\./, '');
 
-    // Remove `super.` prefix
-    s = s.replace(/super\./, '');
-
-    // Handle default values: Type name = value or name = value
-    const defaultMatch = s.match(/^(.+?)\s*=\s*(.+)$/);
+    // Default value: `Type name = value` or `name = value`. A string default is
+    // blanked by the comment stripper, leaving `name =`.
+    const defaultMatch = s.match(/^(.+?)\s*=\s*([\s\S]*)$/);
     const nameTypePart = defaultMatch ? defaultMatch[1]!.trim() : s;
-    const defaultValue = defaultMatch ? defaultMatch[2]!.trim() : undefined;
+    const defaultValue = defaultMatch ? defaultMatch[2]!.trim() || undefined : undefined;
 
-    // Parse Type name or just name
-    const param = parseOneDartParam(nameTypePart, defaultValue, !isRequired && (!!defaultValue || !isRequired && seg.includes('[')));
-    if (param) {
-      params.push(param);
-    }
+    const optional = seg.group === 'optional' || (seg.group === 'named' && !isRequired);
+    const param = parseOneDartParam(nameTypePart, defaultValue, optional);
+    if (param) params.push(param);
   }
 
   return params;
@@ -121,7 +111,9 @@ function parseDartParams(paramsStr: string): ParamInfo[] {
 /**
  * Parse a single Dart parameter.
  */
-function parseOneDartParam(raw: string, defaultValue: string | undefined, isOptional: boolean): ParamInfo | null {
+function parseOneDartParam(rawParam: string, defaultValue: string | undefined, isOptional: boolean): ParamInfo | null {
+  // Leading annotations: `@Deprecated('x') int a`
+  const raw = rawParam.replace(/^(?:@\w+(?:\([^)]*\))?\s+)+/, '');
   if (!raw) return null;
 
   // Function type param: void Function(int) name
@@ -135,8 +127,8 @@ function parseOneDartParam(raw: string, defaultValue: string | undefined, isOpti
     };
   }
 
-  // Type name
-  const typedMatch = raw.match(/^([\w<>,.\s?]+)\s+(\w+)$/);
+  // Type name (records too: `(int, String) pair`)
+  const typedMatch = raw.match(/^([\w<>,.\s?()]+)\s+(\w+)$/);
   if (typedMatch) {
     return {
       name: typedMatch[2]!,

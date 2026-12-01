@@ -1,5 +1,21 @@
 # Changelog
 
+## [0.3.5] - 2026-12-01
+
+### Fixed
+
+- **Function-typed parameters cut the parameter list** (TypeScript, Kotlin, Swift). The list was read up to the first `)`, so `f(cb: (e: Event) => void, x: string)` showed `cb: (e: Event` and lost `x`, and `=>` was taken for a default value. Parameter lists are now matched by balanced parentheses and split at top-level commas: `cb: (e: Event) => void, x: string`. Arrow types are printed as `(a) => b` / `(A) -> B`.
+- **TypeScript functions whose type parameters contain a function type** (`debounce<T extends (...args: unknown[]) => unknown>(…)`) were missing from the map, or listed without parameters and with return type `void`; they are now detected with their parameters and return type.
+- **TypeScript `{}` in a parameter default** (`f(options = {})`, `m(o: Opts = {})`) ended the function body at the parameter list: `loc` was wrong, and in classes the statements of the method body were listed as methods (e.g. `super`, `return`, or any function call). Bodies now start at the first `{` outside the parameter list. Calls inside arrow-function class properties (`tick = () => { listener(x) }`) are no longer listed as methods either, so methods after them are no longer swallowed.
+- **TypeScript constructor parameter properties** (`constructor(private readonly api: Api)`) were dropped from the constructor's parameters.
+- **C# parameters**: `int[] xs`, generic types written with spaces (`Dictionary<string, int>`, `Func<int, string>`), tuples, and parameters with a string default value were dropped.
+- **Java parameters** with wildcard types (`List<? extends T>`) or annotations with arguments (`@Size(max = 5)`) were dropped.
+- **Kotlin, Swift and Dart parameters** with a string default value: the type showed a trailing `=` (Kotlin/Swift) or the parameter was dropped (Dart). Dart named parameters without `required` are now marked optional.
+
+### Changed
+
+- The incremental cache format version was bumped, so the first `--incremental` run after upgrading re-parses every file once.
+
 ## [0.3.4] - 2026-12-01
 
 ### Fixed

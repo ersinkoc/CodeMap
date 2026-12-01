@@ -66,22 +66,8 @@ function parseKotlinParams(paramsStr: string): ParamInfo[] {
   if (!trimmed) return [];
 
   const params: ParamInfo[] = [];
-  let depth = 0;
-  let current = '';
-  const segments: string[] = [];
-
-  for (const ch of trimmed) {
-    if (ch === '(' || ch === '<' || ch === '[' || ch === '{') depth++;
-    else if (ch === ')' || ch === '>' || ch === ']' || ch === '}') depth--;
-
-    if (ch === ',' && depth === 0) {
-      segments.push(current.trim());
-      current = '';
-    } else {
-      current += ch;
-    }
-  }
-  if (current.trim()) segments.push(current.trim());
+  // Top-level commas only; the `>` of `->` does not close a bracket
+  const segments = splitTopLevel(trimmed);
 
   for (const seg of segments) {
     let cleaned = seg;
@@ -93,7 +79,7 @@ function parseKotlinParams(paramsStr: string): ParamInfo[] {
     cleaned = cleaned.replace(/^(val|var)\s+/, '');
 
     // name: Type = defaultValue
-    const match = cleaned.match(/^(\w+)\s*:\s*(.+?)(?:\s*=\s*.+)?$/);
+    const match = cleaned.match(/^(\w+)\s*:\s*(.+?)(?:\s*=\s*.*)?$/);
     if (match) {
       const hasDefault = cleaned.includes('=');
       params.push({
@@ -144,7 +130,7 @@ function extractKotlinMethods(bodyLines: readonly string[]): FunctionInfo[] {
 
     // Method
     const methodMatch = trimmed.match(
-      /^(public\s+|private\s+|internal\s+|protected\s+)?(abstract\s+|override\s+)?(suspend\s+)?(inline\s+)?fun\s+(?:<(?:[^<>]|<(?:[^<>]|<(?:[^<>]|<[^<>]*>)*>)*>)*>\s+)?(?:(\w+(?:<(?:[^<>]|<(?:[^<>]|<(?:[^<>]|<[^<>]*>)*>)*>)*>)?)\.)?(\w+)\s*\(([^)]*)\)\s*(.*)/,
+      /^(public\s+|private\s+|internal\s+|protected\s+)?(abstract\s+|override\s+)?(suspend\s+)?(inline\s+)?fun\s+(?:<(?:[^<>]|<(?:[^<>]|<(?:[^<>]|<[^<>]*>)*>)*>)*>\s+)?(?:(\w+(?:<(?:[^<>]|<(?:[^<>]|<(?:[^<>]|<[^<>]*>)*>)*>)*>)?)\.)?(\w+)\s*\(((?:[^()]|\((?:[^()]|\([^()]*\))*\))*)\)\s*(.*)/,
     );
     if (methodMatch) {
       const vis = parseVisibility(methodMatch[1]);
@@ -229,7 +215,7 @@ function extractKotlinInterfaceMethods(bodyLines: readonly string[]): FunctionIn
     }
 
     const methodMatch = trimmed.match(
-      /^(public\s+|private\s+|internal\s+|protected\s+)?(abstract\s+|override\s+)?(suspend\s+)?(inline\s+)?fun\s+(?:<(?:[^<>]|<(?:[^<>]|<(?:[^<>]|<[^<>]*>)*>)*>)*>\s+)?(?:(\w+(?:<(?:[^<>]|<(?:[^<>]|<(?:[^<>]|<[^<>]*>)*>)*>)*>)?)\.)?(\w+)\s*\(([^)]*)\)\s*(.*)/,
+      /^(public\s+|private\s+|internal\s+|protected\s+)?(abstract\s+|override\s+)?(suspend\s+)?(inline\s+)?fun\s+(?:<(?:[^<>]|<(?:[^<>]|<(?:[^<>]|<[^<>]*>)*>)*>)*>\s+)?(?:(\w+(?:<(?:[^<>]|<(?:[^<>]|<(?:[^<>]|<[^<>]*>)*>)*>)*>)?)\.)?(\w+)\s*\(((?:[^()]|\((?:[^()]|\([^()]*\))*\))*)\)\s*(.*)/,
     );
     if (methodMatch) {
       const vis = parseVisibility(methodMatch[1]);
@@ -549,7 +535,7 @@ function parseKotlin(content: string, filePath: string): FileAnalysis {
 
     // ─── Top-level function ───────────────────────────────
     const funcMatch = trimmed.match(
-      /^(public\s+|private\s+|internal\s+|protected\s+)?(abstract\s+|override\s+)?(suspend\s+)?(inline\s+)?fun\s+(?:<(?:[^<>]|<(?:[^<>]|<(?:[^<>]|<[^<>]*>)*>)*>)*>\s+)?(?:(\w+(?:<(?:[^<>]|<(?:[^<>]|<(?:[^<>]|<[^<>]*>)*>)*>)*>)?)\.)?(\w+)\s*\(([^)]*)\)\s*(.*)/,
+      /^(public\s+|private\s+|internal\s+|protected\s+)?(abstract\s+|override\s+)?(suspend\s+)?(inline\s+)?fun\s+(?:<(?:[^<>]|<(?:[^<>]|<(?:[^<>]|<[^<>]*>)*>)*>)*>\s+)?(?:(\w+(?:<(?:[^<>]|<(?:[^<>]|<(?:[^<>]|<[^<>]*>)*>)*>)*>)?)\.)?(\w+)\s*\(((?:[^()]|\((?:[^()]|\([^()]*\))*\))*)\)\s*(.*)/,
     );
     if (funcMatch) {
       const vis = parseVisibility(funcMatch[1]);

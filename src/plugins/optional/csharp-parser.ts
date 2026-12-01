@@ -355,21 +355,24 @@ function parseCsharpParams(paramsStr: string): ParamInfo[] {
 function parseOneCsharpParam(raw: string): ParamInfo | null {
   if (!raw) return null;
 
-  // Remove attributes like [FromBody], [Required]
-  const cleaned = raw.replace(/\[[^\]]*\]\s*/g, '').trim();
+  // Remove leading attributes like [FromBody], [Required] (not array brackets: `int[] xs`)
+  const cleaned = raw.replace(/^(?:\[[^\]]*\]\s*)+/, '').trim();
   if (!cleaned) return null;
 
-  // Handle params keyword: params Type[] name
-  // Handle ref/out/in modifiers: ref Type name, out Type name, in Type name
+  // Modifiers (params/ref/out/in/this/scoped), then the type, which may contain
+  // spaces (`Dictionary<string, int>`, `(int, string)`), then the name and an
+  // optional default value.
   const modifierMatch = cleaned.match(
-    /^(?:params\s+|ref\s+|out\s+|in\s+|this\s+)?([\w.<>,[\]?]+)\s+(\w+)(?:\s*=\s*(.+))?$/,
+    /^(?:(?:params|ref|out|in|this|scoped|readonly)\s+)*(.+?)\s+(@?\w+)(?:\s*(=)\s*([\s\S]*))?$/,
   );
   if (modifierMatch) {
+    // A string default is blanked by the comment stripper (`s = "x"` → `s =`)
+    const defaultValue = modifierMatch[4] || undefined;
     return {
       name: modifierMatch[2]!,
       type: truncateType(simplifyType(modifierMatch[1]!)),
       optional: !!modifierMatch[3],
-      defaultValue: modifierMatch[3],
+      defaultValue,
     };
   }
 
