@@ -1,5 +1,16 @@
 # Changelog
 
+## [0.3.3] - 2026-12-01
+
+### Fixed
+
+- `codemap --watch` could miss a change made right after it printed
+  "Initial scan complete. Waiting for changes...": the message was printed
+  before the file watcher was started. The watcher now starts first, the
+  initial scan runs after it, and the message is printed once both are ready.
+  A change made while a slow initial scan is still running is no longer
+  overwritten by the older initial map.
+
 ## [0.3.2] - 2026-12-01
 
 ### Fixed

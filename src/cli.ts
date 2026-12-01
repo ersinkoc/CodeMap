@@ -340,22 +340,17 @@ async function main(): Promise<void> {
     console.log(`Watching ${config.root} for changes${polling ? ' (polling)' : ''}...`);
     const kernel = setupKernel(config);
 
-    // Initial scan
-    try {
-      const initial = await kernel.scan();
-      writeOutputs(kernel, config, initial);
-      console.log('Initial scan complete. Waiting for changes...');
-    } catch (err) {
-      console.error('Initial scan failed:', err instanceof Error ? err.message : err);
-    }
-
     // --debounce > config `watch.debounce` > 300 ms; `watch.polling` /
     // `watch.interval` are read from the config by the watcher.
     const watchConfig = typeof config.watch === 'object' ? config.watch : undefined;
     const watcher = createFileWatcher(kernel, config, args.debounce ?? watchConfig?.debounce ?? 300);
 
+    // Set once the watcher has written a map, so a slower initial scan that
+    // started before the change cannot overwrite it with an older one.
+    let updatedByWatcher = false;
     watcher.on('change', (event) => {
       // Regenerated maps are written to disk, not only reported.
+      updatedByWatcher = true;
       writeOutputs(kernel, config, event.map);
       console.log(
         `Map updated: ${event.changedFiles.length} file(s) changed | ~${event.map.stats.totalTokens} tokens`,
@@ -365,6 +360,16 @@ async function main(): Promise<void> {
     watcher.on('error', (err) => {
       console.error('Watch error:', err.message);
     });
+
+    // Initial scan runs after the watcher is attached, so a change made while
+    // it runs (or right after "Waiting for changes") is never missed.
+    try {
+      const initial = await kernel.scan();
+      if (!updatedByWatcher) writeOutputs(kernel, config, initial);
+      console.log('Initial scan complete. Waiting for changes...');
+    } catch (err) {
+      console.error('Initial scan failed:', err instanceof Error ? err.message : err);
+    }
 
     const stop = (): void => {
       watcher.close();

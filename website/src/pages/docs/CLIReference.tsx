@@ -175,7 +175,7 @@ const options = [
     ),
   },
   { flag: '--help, -h', description: <>Prints the help text and exits.</> },
-  { flag: '--version, -v', description: <>Prints the version (<code className="text-sky-400">0.3.2</code>) and exits.</> },
+  { flag: '--version, -v', description: <>Prints the version (<code className="text-sky-400">0.3.3</code>) and exits.</> },
 ]
 
 export function CLIReference() {
@@ -183,7 +183,7 @@ export function CLIReference() {
     <div className="max-w-4xl mx-auto px-4 sm:px-6 lg:px-8 py-12">
       <h1 className="text-4xl font-bold text-white mb-4">CLI Reference</h1>
       <p className="text-lg text-slate-300 mb-8">
-        The <code className="text-sky-400">codemap</code> command, as of version 0.3.2. Run it from the project
+        The <code className="text-sky-400">codemap</code> command, as of version 0.3.3. Run it from the project
         directory: config files, <code className="text-sky-400">CLAUDE.md</code>, git hooks and the default output
         directory are all resolved against the current directory.
       </p>
