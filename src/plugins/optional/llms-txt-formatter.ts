@@ -91,7 +91,10 @@ function formatFileStructure(file: FileAnalysis, lines: string[]): void {
 
   // Interfaces
   for (const iface of file.interfaces) {
-    lines.push(`- Interface: ${iface.name} { ${iface.properties.map((p) => `${p.name}: ${p.type}`).join(', ')} }`);
+    lines.push(`- Interface: ${iface.name} { ${iface.properties.map((p) => `${p.name}${p.optional ? '?' : ''}: ${p.type}`).join(', ')} }`);
+    for (const method of iface.methods ?? []) {
+      lines.push(`  - ${formatSig(method)}`);
+    }
   }
 
   // Types
@@ -135,9 +138,10 @@ function formatFileStructure(file: FileAnalysis, lines: string[]): void {
 function formatSig(func: FunctionInfo): string {
   const async = func.async ? 'async ' : '';
   const params = func.params
-    .map((p) => `${p.name}: ${p.type}`)
+    .map((p) => `${p.name}${p.optional ? '?' : ''}: ${p.type}`)
     .join(', ');
-  return `${async}${func.name}(${params}) → ${func.returnType}`;
+  // Constructors (and Ruby methods) have no return type: no dangling arrow
+  return `${async}${func.name}(${params})${func.returnType ? ` → ${func.returnType}` : ''}`;
 }
 
 const llmsTxtFormatter: OutputFormatter = {

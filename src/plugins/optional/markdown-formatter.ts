@@ -164,6 +164,9 @@ function formatFileContent(file: FileAnalysis, lines: string[]): void {
     for (const prop of iface.properties) {
       lines.push(`  - \`${prop.name}${prop.optional ? '?' : ''}: ${prop.type}\``);
     }
+    for (const method of iface.methods ?? []) {
+      lines.push(`  - \`${formatFuncSig(method)}\``);
+    }
   }
 
   // Types
@@ -214,7 +217,8 @@ function formatFuncSig(func: FunctionInfo): string {
     return `${p.name}${opt}: ${p.type}`;
   }).join(', ');
 
-  return `${async}${func.name}(${params}) → ${func.returnType}`;
+  // Constructors (and Ruby methods) have no return type: no dangling arrow
+  return `${async}${func.name}(${params})${func.returnType ? ` → ${func.returnType}` : ''}`;
 }
 
 const markdownFormatter: OutputFormatter = {

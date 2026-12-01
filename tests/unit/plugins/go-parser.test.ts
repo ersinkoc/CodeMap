@@ -308,7 +308,7 @@ import "github.com/pkg/errors"`;
 
     expect(result.imports).toHaveLength(2);
     const fmt = result.imports.find((i: any) => i.from === 'fmt');
-    expect(fmt!.kind).toBe('internal');
+    expect(fmt!.kind).toBe('external');
     const errors = result.imports.find((i: any) => i.from === 'github.com/pkg/errors');
     expect(errors!.kind).toBe('external');
   });
@@ -498,5 +498,25 @@ const (
     expect(result.constants[0]!.exported).toBe(true);
     expect(result.constants[1]!.name).toBe('StatusNotFound');
     expect(result.constants[1]!.exported).toBe(true);
+  });
+
+  it('treats standard-library imports as external and dot-less module paths as internal (0.3.1)', () => {
+    const code = `package main
+
+import "net/http"
+import (
+  "encoding/json"
+  "myapp/internal/store"
+  db "myapp/db"
+  "C"
+)`;
+    const kinds = Object.fromEntries(parser.parse(code, 'main.go').imports.map((i) => [i.from, i.kind]));
+    expect(kinds).toEqual({
+      'net/http': 'external',
+      'encoding/json': 'external',
+      'myapp/internal/store': 'internal',
+      'myapp/db': 'internal',
+      C: 'external',
+    });
   });
 });

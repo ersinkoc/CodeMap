@@ -486,6 +486,12 @@ function extractCsharpAutoProperties(bodyLines: readonly string[]): PropertyInfo
   return props;
 }
 
+/** Modifiers that can never be a method's return type. */
+const MODIFIER_KEYWORDS = new Set([
+  'public', 'protected', 'private', 'internal', 'static', 'async', 'virtual', 'override', 'abstract',
+  'sealed', 'extern', 'partial', 'unsafe',
+]);
+
 function extractClassMethods(bodyLines: readonly string[]): FunctionInfo[] {
   const methods: FunctionInfo[] = [];
   let pendingAttributes: string[] = [];
@@ -541,7 +547,9 @@ function extractClassMethods(bodyLines: readonly string[]): FunctionInfo[] {
     const methodMatch = trimmed.match(
       /^(?:public\s+|protected\s+|private\s+|internal\s+)?(?:static\s+)?(?:async\s+)?(?:virtual\s+|override\s+|abstract\s+|sealed\s+)?(?:new\s+)?(?:extern\s+)?(?:partial\s+)?([\w.<>,[\]?]+)\s+(\w+)\s*\(/,
     );
-    if (methodMatch) {
+    // `public Repo(...)` also fits the method pattern with the modifier as
+    // return type; that is a constructor (handled below).
+    if (methodMatch && !MODIFIER_KEYWORDS.has(methodMatch[1]!)) {
       const name = methodMatch[2]!;
       const returnType = methodMatch[1]!;
 

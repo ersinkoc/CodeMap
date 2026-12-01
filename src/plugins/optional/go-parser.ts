@@ -201,6 +201,24 @@ function extractInterfaceMethods(bodyLines: readonly string[]): {
   return { methods, embeds };
 }
 
+/** Top-level packages of the Go standard library (plus cgo's `"C"`). */
+const GO_STDLIB_ROOTS = new Set([
+  'archive', 'bufio', 'builtin', 'bytes', 'cmp', 'compress', 'container', 'context', 'crypto',
+  'database', 'debug', 'embed', 'encoding', 'errors', 'expvar', 'flag', 'fmt', 'go', 'hash',
+  'html', 'image', 'index', 'io', 'iter', 'log', 'maps', 'math', 'mime', 'net', 'os', 'path',
+  'plugin', 'reflect', 'regexp', 'runtime', 'slices', 'sort', 'strconv', 'strings', 'structs',
+  'sync', 'syscall', 'testing', 'text', 'time', 'unicode', 'unique', 'unsafe', 'weak', 'C',
+]);
+
+/**
+ * Standard library (`fmt`, `net/http`) and module paths with a domain
+ * (`github.com/x/y`) are external; other dot-less paths belong to a local module.
+ */
+function goImportKind(from: string): 'internal' | 'external' {
+  const root = from.split('/')[0]!;
+  return root.includes('.') || GO_STDLIB_ROOTS.has(root) ? 'external' : 'internal';
+}
+
 /**
  * Parse Go source file.
  */
@@ -247,7 +265,7 @@ function parseGo(content: string, filePath: string): FileAnalysis {
       imports.push({
         from,
         names: [name],
-        kind: from.includes('.') ? 'external' : 'internal',
+        kind: goImportKind(from),
       });
       continue;
     }
@@ -270,7 +288,7 @@ function parseGo(content: string, filePath: string): FileAnalysis {
           imports.push({
             from,
             names: [aliasedMatch[1]!],
-            kind: from.includes('.') ? 'external' : 'internal',
+            kind: goImportKind(from),
           });
         } else if (plainMatch) {
           const from = plainMatch[1]!;
@@ -279,7 +297,7 @@ function parseGo(content: string, filePath: string): FileAnalysis {
           imports.push({
             from,
             names: [name],
-            kind: from.includes('.') ? 'external' : 'internal',
+            kind: goImportKind(from),
           });
         }
 

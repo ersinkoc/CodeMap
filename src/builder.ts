@@ -91,6 +91,8 @@ export class CodemapBuilder {
 
   /**
    * Enable token count estimation.
+   *
+   * @deprecated Has no effect: token estimates are always computed. Kept for compatibility.
    */
   withTokenCounts(): this {
     this._tokenCounts = true;

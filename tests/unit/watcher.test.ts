@@ -1,5 +1,8 @@
 import { describe, it, expect, vi, afterEach, beforeEach } from 'vitest';
-import { createFileWatcher } from '../../src/watcher.js';
+import { mkdtempSync, writeFileSync, rmSync } from 'node:fs';
+import { tmpdir } from 'node:os';
+import { join } from 'node:path';
+import { createFileWatcher, DEFAULT_POLL_INTERVAL } from '../../src/watcher.js';
 import type { CodemapConfig, ScanResult } from '../../src/types.js';
 import type { Kernel } from '../../src/kernel.js';
 
@@ -12,6 +15,7 @@ vi.mock('node:fs', async () => {
   const actual = await vi.importActual<typeof import('node:fs')>('node:fs');
   return {
     ...actual,
+    statSync: vi.fn(actual.statSync),
     watch: vi.fn((_path: string, _options: any, callback: any) => {
       watchCallback = callback;
       const watcher = {
@@ -444,4 +448,77 @@ describe('createFileWatcher', () => {
     expect(err.message).toBe('string error from watch');
     watcher.close();
   });
+
+  describe('watch.polling (0.3.1: the option was ignored)', () => {
+    let dir: string;
+    beforeEach(() => {
+      dir = mkdtempSync(join(tmpdir(), 'codemap-poll-'));
+      writeFileSync(join(dir, 'a.ts'), 'export const a = 1;\n');
+      writeFileSync(join(dir, 'b.ts'), 'export const b = 1;\n');
+    });
+    afterEach(() => {
+      rmSync(dir, { recursive: true, force: true });
+    });
+
+    function pollingConfig(watch: CodemapConfig['watch']): CodemapConfig {
+      return { root: dir, output: join(dir, '.codemap'), format: 'compact', watch };
+    }
+
+    it('polls source files at watch.interval instead of using fs.watch', async () => {
+      const { watch: watchFn } = await import('node:fs');
+      const callsBefore = vi.mocked(watchFn).mock.calls.length;
+      const kernel = createMockKernel({ customExtensions: vi.fn().mockReturnValue({ '.lua': 'lua' }) } as Partial<Kernel>);
+      const watcher = createFileWatcher(kernel, pollingConfig({ polling: true, interval: 200 }), 10);
+      const listener = vi.fn();
+      watcher.on('change', listener);
+      expect(vi.mocked(watchFn).mock.calls.length).toBe(callsBefore);
+
+      writeFileSync(join(dir, 'a.ts'), 'export const a = 2; // changed\n');
+      rmSync(join(dir, 'b.ts'));
+      writeFileSync(join(dir, 'c.lua'), 'x\n'); // custom parser extension
+      writeFileSync(join(dir, 'notes.txt'), 'not a source file\n');
+      await vi.advanceTimersByTimeAsync(150);
+      expect(kernel.scan).not.toHaveBeenCalled();
+
+      await vi.advanceTimersByTimeAsync(100); // poll at 200 ms + 10 ms debounce
+      expect(kernel.scan).toHaveBeenCalledTimes(1);
+      expect([...listener.mock.calls[0]![0].changedFiles].sort()).toEqual(['a.ts', 'b.ts', 'c.lua']);
+
+      // Nothing changed since the last poll: no rescan
+      await vi.advanceTimersByTimeAsync(1000);
+      expect(kernel.scan).toHaveBeenCalledTimes(1);
+
+      watcher.close();
+      writeFileSync(join(dir, 'a.ts'), 'export const a = 3; // after close\n');
+      await vi.advanceTimersByTimeAsync(1000);
+      expect(kernel.scan).toHaveBeenCalledTimes(1);
+    });
+
+    it('skips a file that disappears between the walk and the stat', async () => {
+      const fs = await import('node:fs');
+      vi.mocked(fs.statSync).mockImplementationOnce(() => {
+        throw new Error('ENOENT');
+      });
+      const kernel = createMockKernel({ customExtensions: vi.fn().mockReturnValue({}) } as Partial<Kernel>);
+      const watcher = createFileWatcher(kernel, pollingConfig({ polling: true, interval: 100 }), 10);
+      const listener = vi.fn();
+      watcher.on('change', listener);
+      // a.ts was missing from the first snapshot, so the next poll reports it
+      await vi.advanceTimersByTimeAsync(150);
+      expect(listener.mock.calls[0]![0].changedFiles).toEqual(['a.ts']);
+      watcher.close();
+    });
+
+    it('defaults the polling interval to DEFAULT_POLL_INTERVAL', async () => {
+      const kernel = createMockKernel({ customExtensions: vi.fn().mockReturnValue({}) } as Partial<Kernel>);
+      const watcher = createFileWatcher(kernel, pollingConfig({ polling: true }), 10);
+      writeFileSync(join(dir, 'a.ts'), 'export const a = 2; // changed\n');
+      await vi.advanceTimersByTimeAsync(DEFAULT_POLL_INTERVAL - 100);
+      expect(kernel.scan).not.toHaveBeenCalled();
+      await vi.advanceTimersByTimeAsync(200);
+      expect(kernel.scan).toHaveBeenCalledTimes(1);
+      watcher.close();
+    });
+  });
 });
+

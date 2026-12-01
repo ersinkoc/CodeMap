@@ -124,11 +124,12 @@ Commands:
 Options:
   --format=<type>     Output format: compact, json, markdown, llms-txt
   --watch, -w         Watch mode with auto-regeneration
-  --incremental, -i   Only scan git-changed files
+  --incremental, -i   Re-parse only files whose content changed since the
+                      last run (content-hash cache in <output>/cache.json)
   --full              Force full rescan
   --complexity        Enable complexity scoring
   --monorepo          Enable workspace detection
-  --debounce=<ms>     Watch debounce interval (default: 300)
+  --debounce=<ms>     Watch debounce interval (default: watch.debounce or 300)
   --help, -h          Show this help
   --version, -v       Show version
 
@@ -166,6 +167,16 @@ async function runScan(config: CodemapConfig): Promise<ScanResult> {
 }
 
 /**
+ * File name for a format's output: `map.<extension>`, except that llms-txt is
+ * written to `llms.txt` when compact (which owns `map.txt`) is also selected,
+ * so neither overwrites the other.
+ */
+function outputFileName(format: string, extension: string, formats: readonly string[]): string {
+  if (format === 'llms-txt' && formats.includes('compact')) return 'llms.txt';
+  return `map.${extension}`;
+}
+
+/**
  * Write every configured format plus stats.json into the output directory.
  */
 function writeOutputs(kernel: Kernel, config: CodemapConfig, result: ScanResult): void {
@@ -179,8 +190,7 @@ function writeOutputs(kernel: Kernel, config: CodemapConfig, result: ScanResult)
     const formatter = kernel.getFormatter(fmt);
     if (formatter) {
       const output = formatter.format(result);
-      const filePath = join(outputDir, `map.${formatter.extension}`);
-      writeFileSync(filePath, output);
+      writeFileSync(join(outputDir, outputFileName(fmt, formatter.extension, formats)), output);
     }
   }
 
@@ -229,7 +239,6 @@ export default {
   output: '.codemap',
   format: ['compact'],
   complexity: true,
-  tokenCounts: true,
 };
 `,
     );
@@ -327,7 +336,8 @@ async function main(): Promise<void> {
   }
 
   if (args.watch) {
-    console.log(`Watching ${config.root} for changes...`);
+    const polling = typeof config.watch === 'object' && config.watch.polling;
+    console.log(`Watching ${config.root} for changes${polling ? ' (polling)' : ''}...`);
     const kernel = setupKernel(config);
 
     // Initial scan
@@ -339,7 +349,10 @@ async function main(): Promise<void> {
       console.error('Initial scan failed:', err instanceof Error ? err.message : err);
     }
 
-    const watcher = createFileWatcher(kernel, config, args.debounce ?? 300);
+    // --debounce > config `watch.debounce` > 300 ms; `watch.polling` /
+    // `watch.interval` are read from the config by the watcher.
+    const watchConfig = typeof config.watch === 'object' ? config.watch : undefined;
+    const watcher = createFileWatcher(kernel, config, args.debounce ?? watchConfig?.debounce ?? 300);
 
     watcher.on('change', (event) => {
       // Regenerated maps are written to disk, not only reported.

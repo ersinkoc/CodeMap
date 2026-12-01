@@ -27,10 +27,19 @@ export type FormatType = 'compact' | 'json' | 'markdown' | 'llms-txt';
 
 // ─── Configuration ───────────────────────────────────────────────────
 
-/** Watch mode configuration */
+/**
+ * Watch mode configuration (`watch` in a config file). Setting it does not
+ * start watch mode by itself; run `codemap --watch`.
+ */
 export interface WatchConfig {
+  /** Milliseconds to wait after the last change before rescanning (default 300; `--debounce` overrides it). */
   readonly debounce?: number | undefined;
+  /**
+   * Poll the source files for changes instead of using `fs.watch` — for network
+   * drives, containers and other file systems where native events are missed.
+   */
   readonly polling?: boolean | undefined;
+  /** Polling interval in milliseconds when `polling` is true (default 1000). */
   readonly interval?: number | undefined;
 }
 
@@ -44,6 +53,10 @@ export interface CodemapConfig {
   readonly incremental?: boolean | undefined;
   readonly watch?: WatchConfig | boolean | undefined;
   readonly complexity?: boolean | undefined;
+  /**
+   * @deprecated Has no effect: token estimates (`estimatedTokens`,
+   * `stats.totalTokens`) are always computed. Kept for compatibility.
+   */
   readonly tokenCounts?: boolean | undefined;
   readonly monorepo?: boolean | undefined;
 }
@@ -53,6 +66,9 @@ export interface ScanOptions {
   readonly format?: FormatType | readonly FormatType[] | undefined;
   readonly incremental?: boolean | undefined;
   readonly complexity?: boolean | undefined;
+  /**
+   * @deprecated Has no effect: token estimates are always computed. Kept for compatibility.
+   */
   readonly tokenCounts?: boolean | undefined;
   readonly monorepo?: boolean | undefined;
   readonly ignore?: readonly string[] | undefined;
@@ -268,7 +284,16 @@ export interface CodemapContext {
 }
 
 export interface LanguageParser {
+  /**
+   * Parser id. A parser named like a built-in language (`'typescript'`, `'go'`, …)
+   * replaces that language's parser for all of its extensions.
+   */
   readonly name: string;
+  /**
+   * File extensions handled by this parser (e.g. `['.lua']`). For a parser with
+   * a new name, extensions that are not built in are added to file discovery
+   * and dispatched to it; built-in extensions stay with their built-in language.
+   */
   readonly extensions: readonly string[];
   parse: (content: string, filePath: string) => FileAnalysis;
 }

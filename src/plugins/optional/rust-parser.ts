@@ -638,7 +638,9 @@ function extractRustReturnType(signature: string): string {
 
   if (afterParen === -1) return '()';
 
-  const rest = signature.slice(afterParen).trim();
+  // A trailing `;` ends a body-less (trait/extern) declaration; it is not part
+  // of the type (`;` inside `[u8; 32]` is kept).
+  const rest = signature.slice(afterParen).trim().replace(/\s*;$/, '');
   // First try to match return type with a where clause
   const arrowWithWhere = rest.match(/^->\s*(.+?)\s+(where\s+.+?)(?:\s*\{|$)/);
   if (arrowWithWhere) {

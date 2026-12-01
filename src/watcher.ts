@@ -1,15 +1,16 @@
 /**
- * File system watcher using Node.js native fs.watch.
+ * File system watcher using Node.js native fs.watch, or polling when
+ * `watch.polling` is set in the configuration.
  *
  * Watches for file changes and triggers automatic map regeneration
  * with configurable debounce.
  * @module
  */
 
-import { watch, type FSWatcher } from 'node:fs';
+import { watch, statSync, type FSWatcher } from 'node:fs';
 import { relative } from 'node:path';
 import { shouldIgnore, DEFAULT_IGNORE_PATTERNS } from './utils/glob-matcher.js';
-import { readIgnorePatterns } from './scanner.js';
+import { readIgnorePatterns, walkSourceFiles } from './scanner.js';
 import type {
   CodemapConfig,
   CodemapWatcher,
@@ -17,11 +18,19 @@ import type {
 } from './types.js';
 import type { Kernel } from './kernel.js';
 
+/** Polling interval used when `watch.polling` is set without `watch.interval`. */
+export const DEFAULT_POLL_INTERVAL = 1000;
+
 type WatchChangeListener = (event: WatchEvent) => void;
 type WatchErrorListener = (error: Error) => void;
 
 /**
  * Create a file system watcher that auto-regenerates the codemap on changes.
+ *
+ * Uses recursive `fs.watch` by default. With `config.watch.polling` the
+ * source files under the root are stat-ed every `config.watch.interval`
+ * milliseconds (default {@link DEFAULT_POLL_INTERVAL}) instead — for network
+ * drives, containers and other file systems where `fs.watch` misses events.
  *
  * @param kernel - Configured kernel instance
  * @param config - Codemap configuration
@@ -46,6 +55,7 @@ export function createFileWatcher(
   const changeListeners: Set<WatchChangeListener> = new Set();
   const errorListeners: Set<WatchErrorListener> = new Set();
   const watchers: FSWatcher[] = [];
+  let pollTimer: ReturnType<typeof setInterval> | null = null;
   let debounceTimer: ReturnType<typeof setTimeout> | null = null;
   const changedFiles: Set<string> = new Set();
   let isScanning = false;
@@ -139,33 +149,73 @@ export function createFileWatcher(
     scheduleTimer();
   }
 
-  // Start watching
-  try {
-    const fsWatcher = watch(
-      config.root,
-      { recursive: true },
-      (_eventType, filename) => {
-        if (filename) {
-          scheduleRegen(filename);
-        }
-      },
-    );
+  const watchOptions = typeof config.watch === 'object' ? config.watch : undefined;
 
-    fsWatcher.on('error', (err) => {
-      for (const listener of errorListeners) {
-        listener(err);
-      }
+  /** Source files under the root (same rules as a scan) → `mtime:size`. */
+  function snapshot(): Map<string, string> {
+    const files = walkSourceFiles(config.root, {
+      ignorePatterns: [...readIgnorePatterns(config.root), ...(config.ignore ?? [])],
+      languages: config.languages as string[] | undefined,
+      extraExtensions: kernel.customExtensions(),
     });
-
-    watchers.push(fsWatcher);
-  } catch (err) {
-    const error = err instanceof Error ? err : new Error(String(err));
-    // Defer error notification
-    setTimeout(() => {
-      for (const listener of errorListeners) {
-        listener(error);
+    const result = new Map<string, string>();
+    for (const file of files) {
+      try {
+        const st = statSync(file.absolutePath);
+        result.set(file.relativePath, `${st.mtimeMs}:${st.size}`);
+      } catch {
+        // Deleted between the walk and the stat: reported as removed next poll
       }
-    }, 0);
+    }
+    return result;
+  }
+
+  // Start watching
+  if (watchOptions?.polling) {
+    const interval =
+      watchOptions.interval !== undefined && watchOptions.interval > 0
+        ? watchOptions.interval
+        : DEFAULT_POLL_INTERVAL;
+    let previous = snapshot();
+    // snapshot() does not throw: unreadable directories and files are skipped.
+    pollTimer = setInterval(() => {
+      const current = snapshot();
+      for (const [file, signature] of current) {
+        if (previous.get(file) !== signature) scheduleRegen(file);
+      }
+      for (const file of previous.keys()) {
+        if (!current.has(file)) scheduleRegen(file);
+      }
+      previous = current;
+    }, interval);
+  } else {
+    try {
+      const fsWatcher = watch(
+        config.root,
+        { recursive: true },
+        (_eventType, filename) => {
+          if (filename) {
+            scheduleRegen(filename);
+          }
+        },
+      );
+
+      fsWatcher.on('error', (err) => {
+        for (const listener of errorListeners) {
+          listener(err);
+        }
+      });
+
+      watchers.push(fsWatcher);
+    } catch (err) {
+      const error = err instanceof Error ? err : new Error(String(err));
+      // Defer error notification
+      setTimeout(() => {
+        for (const listener of errorListeners) {
+          listener(error);
+        }
+      }, 0);
+    }
   }
 
   const watcher: CodemapWatcher = {
@@ -180,6 +230,10 @@ export function createFileWatcher(
       closed = true;
       if (debounceTimer) {
         clearTimeout(debounceTimer);
+      }
+      if (pollTimer) {
+        clearInterval(pollTimer);
+        pollTimer = null;
       }
       for (const w of watchers) {
         w.close();

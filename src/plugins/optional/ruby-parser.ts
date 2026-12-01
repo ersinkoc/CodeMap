@@ -325,6 +325,21 @@ function parseRuby(content: string, filePath: string): FileAnalysis {
         };
         if (currentClass) {
           currentClass!.properties.push(prop);
+          // The accessor methods Ruby generates, so the attributes appear in
+          // the maps (which list methods, not properties).
+          const scope = currentClass!.visibility;
+          const accessor = (methodName: string, params: ParamInfo[]): FunctionInfo => ({
+            name: methodName,
+            params,
+            returnType: '',
+            exported: scope === 'public',
+            scope,
+            loc: 1,
+          });
+          if (kind !== 'writer') currentClass!.methods.push(accessor(name, []));
+          if (kind !== 'reader') {
+            currentClass!.methods.push(accessor(`${name}=`, [{ name: 'value', type: 'unknown' }]));
+          }
         }
       }
       continue;
@@ -344,7 +359,7 @@ function parseRuby(content: string, filePath: string): FileAnalysis {
       const funcInfo: FunctionInfo = {
         name: isStatic ? `self.${name}` : name,
         params: parseRubyParams(paramsStr),
-        returnType: 'unknown',
+        returnType: '', // Ruby methods declare no return type
         exported: scope === 'public',
         static: isStatic || undefined,
         scope,

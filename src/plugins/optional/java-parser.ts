@@ -46,6 +46,11 @@ const CONTROL_KEYWORDS = new Set([
   'return', 'throw', 'new', 'super', 'this', 'import', 'package',
 ]);
 
+/** Modifiers that can never be a method's return type. */
+const MODIFIER_KEYWORDS = new Set([
+  'public', 'protected', 'private', 'static', 'abstract', 'final', 'synchronized', 'native', 'strictfp',
+]);
+
 // ─── Main Parser ──────────────────────────────────────────────────
 
 /**
@@ -405,7 +410,9 @@ function extractClassMethods(bodyLines: readonly string[]): FunctionInfo[] {
     const methodMatch = trimmed.match(
       /^(public\s+|protected\s+|private\s+)?(static\s+)?(abstract\s+)?(final\s+)?(synchronized\s+)?(?:<(?:[^<>]|<(?:[^<>]|<(?:[^<>]|<[^<>]*>)*>)*>)*>\s+)?([\w.<>,[\]]+)\s+(\w+)\s*\(/,
     );
-    if (methodMatch) {
+    // `public Repo(...)` also fits the method pattern with the modifier as
+    // return type; that is a constructor (handled below).
+    if (methodMatch && !MODIFIER_KEYWORDS.has(methodMatch[6]!)) {
       const name = methodMatch[7]!;
       const returnType = methodMatch[6]!;
 

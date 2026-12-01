@@ -34,6 +34,11 @@ export interface ScanDirectoryOptions {
   readonly ignorePatterns?: readonly string[] | undefined;
   readonly languages?: readonly string[] | undefined;
   readonly changedFiles?: readonly string[] | undefined;
+  /**
+   * Additional extension → language mappings (e.g. from parsers registered by
+   * custom plugins). Built-in extensions keep their built-in language.
+   */
+  readonly extraExtensions?: Readonly<Record<string, string>> | undefined;
 }
 
 /**
@@ -73,7 +78,7 @@ function compareNames(a: string, b: string): number {
  * @returns Array of source file entries
  */
 export function walkSourceFiles(root: string, options: ScanDirectoryOptions = {}): SourceFileEntry[] {
-  const { ignorePatterns = [], languages, changedFiles } = options;
+  const { ignorePatterns = [], languages, changedFiles, extraExtensions } = options;
 
   const allPatterns = [...DEFAULT_IGNORE_PATTERNS, ...ignorePatterns];
   const files: SourceFileEntry[] = [];
@@ -127,7 +132,8 @@ export function walkSourceFiles(root: string, options: ScanDirectoryOptions = {}
         visitedDirs.add(real);
         subdirs.push(fullPath);
       } else if (isFile) {
-        const lang = getLanguageForExtension(extname(entry.name));
+        const ext = extname(entry.name);
+        const lang = getLanguageForExtension(ext) ?? lookupExtra(extraExtensions, ext);
         if (!lang) continue;
 
         // Filter by requested languages
@@ -150,6 +156,12 @@ export function walkSourceFiles(root: string, options: ScanDirectoryOptions = {}
   // maps do not churn between machines.
   files.sort((a, b) => compareNames(a.relativePath, b.relativePath));
   return files;
+}
+
+function lookupExtra(map: Readonly<Record<string, string>> | undefined, ext: string): string | undefined {
+  if (!map) return undefined;
+  const key = ext.toLowerCase();
+  return Object.prototype.hasOwnProperty.call(map, key) ? map[key] : undefined;
 }
 
 function safeRealpath(path: string): string | null {

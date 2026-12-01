@@ -812,7 +812,8 @@ function extractInterfaceMethods(body: string): FunctionInfo[] {
 
   for (const line of lines) {
     const trimmed = line.trim();
-    const methodMatch = trimmed.match(/^(\w+)\s*(<[^>]*>)?\s*\((.+?)?\)\s*:\s*(.+?)\s*[;,]?\s*$/);
+    // `name?(…)` (optional method) is matched too
+    const methodMatch = trimmed.match(/^(\w+)\??\s*(<[^>]*>)?\s*\((.+?)?\)\s*:\s*(.+?)\s*[;,]?\s*$/);
     if (methodMatch) {
       methods.push({
         name: methodMatch[1]!,

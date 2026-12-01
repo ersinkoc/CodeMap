@@ -23,8 +23,9 @@ import type {
 import { existsSync, mkdirSync, readFileSync, writeFileSync } from 'node:fs';
 import { join } from 'node:path';
 import { PluginError, ScanError } from './errors.js';
-import { walkSourceFiles, readIgnorePatterns, readSourceFile } from './scanner.js';
+import { walkSourceFiles, readIgnorePatterns, readSourceFile, getLanguageForExtension } from './scanner.js';
 import { createHash } from 'node:crypto';
+import { EXTENSION_LANGUAGE_MAP } from './language-map.js';
 import { estimateTokens, countLoc } from './token-estimator.js';
 import {
   getCorePlugins,
@@ -194,7 +195,7 @@ export class Kernel implements CodemapKernel<CodemapContext> {
   registerParser(parser: LanguageParser): void {
     this.parsers.set(parser.name, parser);
     for (const ext of parser.extensions) {
-      this.extensionMap.set(ext, parser);
+      this.extensionMap.set(normalizeExtension(ext), parser);
     }
   }
 
@@ -203,7 +204,24 @@ export class Kernel implements CodemapKernel<CodemapContext> {
   }
 
   getParserForExtension(ext: string): LanguageParser | undefined {
-    return this.extensionMap.get(ext);
+    return this.extensionMap.get(normalizeExtension(ext));
+  }
+
+  /**
+   * Extensions of registered parsers for languages that are not built in,
+   * mapped to the parser's name. Files with these extensions are discovered by
+   * the walker and dispatched to that parser. Built-in extensions keep their
+   * built-in language, and parsers named like a built-in language (which
+   * replace that language's parser) keep the built-in extension list.
+   */
+  customExtensions(): Record<string, string> {
+    const map: Record<string, string> = Object.create(null) as Record<string, string>;
+    for (const [ext, parser] of this.extensionMap) {
+      if (getLanguageForExtension(ext) === undefined && !BUILTIN_LANGUAGES.has(parser.name)) {
+        map[ext] = parser.name;
+      }
+    }
+    return map;
   }
 
   listParsers(): readonly LanguageParser[] {
@@ -283,6 +301,7 @@ export class Kernel implements CodemapKernel<CodemapContext> {
     const scannedFiles = walkSourceFiles(config.root, {
       ignorePatterns: [...ignorePatterns, ...extraIgnore],
       languages: config.languages as string[] | undefined,
+      extraExtensions: this.customExtensions(),
     });
 
     if (scannedFiles.length === 0) {
@@ -438,6 +457,14 @@ export class Kernel implements CodemapKernel<CodemapContext> {
     this.emit('scan:complete', result);
     return result;
   }
+}
+
+const BUILTIN_LANGUAGES: ReadonlySet<string> = new Set(Object.values(EXTENSION_LANGUAGE_MAP));
+
+/** `.LUA` / `lua` → `.lua` */
+function normalizeExtension(ext: string): string {
+  const lower = ext.toLowerCase();
+  return lower.startsWith('.') ? lower : `.${lower}`;
 }
 
 // ─── Incremental cache ─────────────────────────────────────────────

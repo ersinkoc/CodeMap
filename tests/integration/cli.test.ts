@@ -102,6 +102,26 @@ describe('codemap CLI', () => {
     for (const f of ['map.txt', 'map.json', 'map.md']) expect(existsSync(join(d, '.codemap', f))).toBe(true);
   });
 
+  it('compact and llms-txt together write map.txt and llms.txt (0.3.0: llms-txt overwrote map.txt)', () => {
+    const d = project({ 'src/a.ts': 'export const a = 1;\n' });
+    expect(run(d, '--format=compact,llms-txt').status).toBe(0);
+    expect(readFileSync(join(d, '.codemap', 'map.txt'), 'utf-8')).toMatch(/^# CODEMAP — /);
+    expect(readFileSync(join(d, '.codemap', 'llms.txt'), 'utf-8')).toMatch(/^# Codebase Map/);
+
+    // llms-txt alone keeps its 0.3.0 file name
+    const e = project({ 'src/a.ts': 'export const a = 1;\n' });
+    expect(run(e, '--format=llms-txt').status).toBe(0);
+    expect(readFileSync(join(e, '.codemap', 'map.txt'), 'utf-8')).toMatch(/^# Codebase Map/);
+    expect(existsSync(join(e, '.codemap', 'llms.txt'))).toBe(false);
+  });
+
+  it('--help describes --incremental as the content-hash cache, not git-changed files', () => {
+    const r = run(tmpdir(), '--help');
+    expect(r.stdout).not.toContain('git-changed');
+    expect(r.stdout).toMatch(/--incremental, -i +Re-parse only files whose content changed/);
+    expect(r.stdout).toContain('cache.json');
+  });
+
   it('rejects unknown options and invalid --debounce values with exit code 2', () => {
     const d = project({ 'src/a.ts': 'export const a = 1;\n' });
     expect(run(d, '--frmat=json').status).toBe(2);
@@ -187,6 +207,34 @@ describe('codemap CLI', () => {
       const updatesBefore = out.split('Map updated').length;
       await new Promise((r) => setTimeout(r, 400));
       expect(out.split('Map updated').length).toBe(updatesBefore);
+    } finally {
+      child.kill('SIGINT');
+      await new Promise((r) => child.once('exit', r));
+    }
+  }, 20_000);
+
+  it('watch mode reads watch.polling / interval / debounce from the config file', async () => {
+    const d = project({
+      'a.ts': 'export function first() {}\n',
+      'codemap.config.mjs': "export default { root: '.', watch: { polling: true, interval: 100, debounce: 20 } };\n",
+    });
+    const child = spawn(process.execPath, [cli, '--watch'], { cwd: d });
+    let out = '';
+    child.stdout.on('data', (b: Buffer) => (out += b.toString()));
+    child.stderr.on('data', (b: Buffer) => (out += b.toString()));
+    const waitFor = async (pred: () => boolean, ms = 10_000): Promise<void> => {
+      const start = Date.now();
+      while (!pred()) {
+        if (Date.now() - start > ms) throw new Error(`timeout; output:\n${out}`);
+        await new Promise((r) => setTimeout(r, 25));
+      }
+    };
+    try {
+      await waitFor(() => out.includes('Waiting for changes'));
+      expect(out).toContain('for changes (polling)...');
+      writeFileSync(join(d, 'a.ts'), 'export function first() {}\nexport function second() {}\n');
+      await waitFor(() => readFileSync(join(d, '.codemap', 'map.txt'), 'utf-8').includes('second'));
+      expect(out).toContain('Map updated: 1 file(s) changed');
     } finally {
       child.kill('SIGINT');
       await new Promise((r) => child.once('exit', r));
