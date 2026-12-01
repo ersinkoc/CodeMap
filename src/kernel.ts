@@ -442,8 +442,8 @@ export class Kernel implements CodemapKernel<CodemapContext> {
 
 // ─── Incremental cache ─────────────────────────────────────────────
 
-/** Version of the on-disk cache format; bump when FileAnalysis changes shape. */
-const CACHE_VERSION = 2;
+/** Version of the on-disk cache format; bump when FileAnalysis changes shape or parser output changes. */
+const CACHE_VERSION = 3;
 
 interface IncrementalCacheEntry {
   readonly hash: string;

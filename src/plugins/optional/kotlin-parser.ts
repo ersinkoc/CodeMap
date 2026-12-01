@@ -23,7 +23,7 @@ import type {
   LanguageParser,
 } from '../../types.js';
 import { stripComments } from '../../utils/comment-stripper.js';
-import { findBlockEnd } from '../../utils/brace-counter.js';
+import { findBlockEnd, joinAllmanBraces } from '../../utils/brace-counter.js';
 import { truncateType, simplifyType } from '../../utils/type-truncator.js';
 import { estimateTokens, countLoc } from '../../token-estimator.js';
 
@@ -301,7 +301,7 @@ function extractKotlinInterfaceProperties(bodyLines: readonly string[]): Propert
  */
 function parseKotlin(content: string, filePath: string): FileAnalysis {
   const stripped = stripComments(content, 'kotlin');
-  const lines = stripped.split('\n');
+  const lines = joinAllmanBraces(stripped.split('\n'));
 
   const functions: FunctionInfo[] = [];
   const classes: ClassInfo[] = [];

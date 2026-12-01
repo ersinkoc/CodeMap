@@ -168,3 +168,49 @@ export function extractBraceContent(text: string, startPos: number): string {
 export function isClosingBraceLine(line: string): boolean {
   return /^\s*\}\s*;?\s*$/.test(line);
 }
+
+/** Previous-line endings after which a `{` line opens a bare block, not a declaration body. */
+const NO_JOIN_ENDINGS = new Set([';', '{', '}', ',']);
+
+/**
+ * Move opening braces written on their own line (Allman style) up onto the
+ * declaration header they belong to:
+ *
+ * ```
+ * public class A        →   public class A {
+ * {                     →
+ * ```
+ *
+ * Line-oriented parsers match declarations such as `class A {` on one line;
+ * this lets them treat both brace styles alike. The line count is preserved
+ * (the brace line becomes empty), so line numbers, block ends and `loc`
+ * values are unchanged. Lines are expected to be comment/string-stripped.
+ * A `{` following a line that ends with `;`, `{`, `}` or `,` is left alone
+ * (bare blocks, initializers, list elements).
+ *
+ * @param lines - Comment-stripped source lines
+ * @returns New array with Allman braces joined onto their header lines
+ *
+ * @example
+ * ```typescript
+ * joinAllmanBraces(['class A', '{', '}']); // ['class A {', '', '}']
+ * ```
+ */
+export function joinAllmanBraces(lines: readonly string[]): string[] {
+  const out = [...lines];
+  let prev = -1;
+  for (let i = 0; i < out.length; i++) {
+    const trimmed = out[i]!.trim();
+    if (!trimmed) continue;
+    if (trimmed.startsWith('{') && prev >= 0) {
+      const header = out[prev]!.trimEnd();
+      if (!NO_JOIN_ENDINGS.has(header[header.length - 1]!)) {
+        out[prev] = `${header} ${trimmed}`;
+        out[i] = '';
+        continue;
+      }
+    }
+    prev = i;
+  }
+  return out;
+}

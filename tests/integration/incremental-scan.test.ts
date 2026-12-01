@@ -62,7 +62,13 @@ describe('Incremental Scan', () => {
     writeFileSync(join(project, '.codemap', 'cache.json'), JSON.stringify({ timestamp: 'x', files: { 'a.ts': 'oldhash' } }));
     const r2 = await setupKernel(config).scan();
     expect(r2.stats.incremental).toBe(false);
-    expect(JSON.parse(readFileSync(join(project, '.codemap', 'cache.json'), 'utf-8')).version).toBe(2);
+    expect(JSON.parse(readFileSync(join(project, '.codemap', 'cache.json'), 'utf-8')).version).toBe(3);
+
+    // A 0.3.0 cache (version 2) holds parse results from the older parsers: re-parse everything.
+    const v2 = JSON.parse(readFileSync(join(project, '.codemap', 'cache.json'), 'utf-8')) as { version: number };
+    writeFileSync(join(project, '.codemap', 'cache.json'), JSON.stringify({ ...v2, version: 2 }));
+    const r3 = await setupKernel(config).scan();
+    expect(r3.stats.incremental).toBe(false);
   });
 
   it('re-parses a file when the parser handling it changes', async () => {

@@ -12,6 +12,7 @@ export {
   findBlockEnd,
   extractBraceContent,
   isClosingBraceLine,
+  joinAllmanBraces,
 } from './brace-counter.js';
 export type { BraceState } from './brace-counter.js';
 export { truncateType, simplifyType, cleanReturnType } from './type-truncator.js';
