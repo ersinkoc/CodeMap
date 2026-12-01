@@ -16,7 +16,7 @@ interface Example {
   steps: ExampleStep[]
 }
 
-// Every command and output below was produced by running @oxog/codemap 0.3.0
+// Every command and output below was produced by running @oxog/codemap 0.3.1
 // on the sample project shown in the first example. Outputs are copied
 // verbatim unless a label says they were shortened.
 const examples: Example[] = [
@@ -60,6 +60,7 @@ Scan complete: 10 files | 85 LOC | ~647 tokens | 9ms`,
 # Generated: 2026-12-01 | Files: 10 | LOC: 85 | ~647 tokens
 
 ## EXTERNAL DEPS
+  net/http: http
   dataclasses: dataclass, field
   json: json
 
@@ -117,7 +118,6 @@ Scan complete: 10 files | 85 LOC | ~647 tokens | 9ms`,
   src/services/user.ts → ./base.js, ../models/user.js, ../utils/strings.js
   src/utils/dates.ts → ./strings.js
   src/utils/strings.ts → ./dates.js
-  worker/health.go → net/http
 
 ## ENTRY POINTS
   ▶ src/index.ts
@@ -429,7 +429,7 @@ export function Examples() {
       >
         <h1 className="text-4xl font-bold text-white mb-4">Examples</h1>
         <p className="text-lg text-slate-300 mb-8">
-          Real runs of CodeMap 0.3.0 on a small sample project — the commands and their actual output.
+          Real runs of CodeMap 0.3.1 on a small sample project — the commands and their actual output.
         </p>
 
         <div className="grid grid-cols-1 lg:grid-cols-4 gap-8">

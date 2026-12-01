@@ -1,5 +1,5 @@
 # CODEMAP — ./src
-# Generated: 2026-11-30 | Files: 44 | LOC: 9,702 | ~107,315 tokens
+# Generated: 2026-12-01 | Files: 44 | LOC: 9,847 | ~110,449 tokens
 
 ## EXTERNAL DEPS
   node:path: resolve, join, dirname, extname, relative, sep, isAbsolute
@@ -10,8 +10,8 @@
 
 ## FILES
 
-━━ builder.ts (102L) [~947T]
-  ◆ CodemapBuilder (128L)
+━━ builder.ts (102L) [~975T]
+  ◆ CodemapBuilder (130L)
     .root(path: string) → this
     .format(type: FormatType | FormatType[]) → this
     .ignore(...patterns: string[]) → this
@@ -26,12 +26,13 @@
     .watch() → CodemapWatcher
     .[private] buildConfig() → CodemapConfig
 
-━━ cli.ts (304L) [~3,374T]
+━━ cli.ts (310L) [~3,617T]
   ƒ parseDebounce(value: string | undefined) → number
   ƒ parseArgs(argv: string[]) → CliArgs
   ƒ printHelp()
   ƒ getVersion() → string
   ƒ async runScan(config: CodemapConfig) → Promise<ScanResult>
+  ƒ outputFileName(format: string, extension: string, formats: readonly string[]) → string
   ƒ writeOutputs(kernel: Kernel, config: CodemapConfig, result: ScanResult)
   ƒ runInit(cwd: string)
   ƒ async main() → Promise<void>
@@ -75,12 +76,13 @@
   ↗ CodemapConfig, CodemapPlugin, CodemapContext, CodemapKernel, CodemapWatcher, FileAnalysis, FunctionInfo, ClassInfo, InterfaceInfo, TypeInfo, EnumInfo, ConstantInfo, ComponentInfo, HookInfo, StructInfo, TraitInfo, ImportInfo, ExportInfo, PackageInfo, ParamInfo, PropertyInfo, ScanResult, ScanStats, ScanOptions, WatchConfig, WatchEvent, FormatType, LanguageId, LanguageParser, OutputFormatter, CodeAnalysis, UnusedExport from ./types.js
   ↗ CodemapError, ParserError, ConfigError, PluginError, ScanError from ./errors.js
 
-━━ kernel.ts (354L) [~4,141T]
+━━ kernel.ts (372L) [~4,486T]
   ƒ createKernel(config: CodemapConfig) → Kernel
   ƒ setupKernel(config: CodemapConfig, extraPlugins?: readonly CodemapPlugin[]) → Kernel
+  ƒ normalizeExtension(ext: string) → string
   ƒ loadIncrementalCache(cachePath: string) → Record<string, IncrementalCacheEntry>| null
   ƒ saveIncrementalCache(outputDir: string, cachePath: string, files: Record<string, IncrementalCacheEntry>)
-  ◆ Kernel ⊳ CodemapKernel<CodemapContext> (327L)
+  ◆ Kernel ⊳ CodemapKernel<CodemapContext> (345L)
     .constructor(config: CodemapConfig)
     .use(plugin: CodemapPlugin)
     .async unregister(name: string) → Promise<void>
@@ -88,6 +90,7 @@
     .registerParser(parser: LanguageParser)
     .getParser(name: string) → LanguageParser | undefined
     .getParserForExtension(ext: string) → LanguageParser | undefined
+    .customExtensions() → Record<string, string>
     .listParsers() → readonly LanguageParser[]
     .registerFormatter(formatter: OutputFormatter)
     .getFormatter(name: string) → OutputFormatter | undefined
@@ -99,6 +102,7 @@
     .updateConfig(config: CodemapConfig)
     .async scan() → Promise<ScanResult>
   ◇ IncrementalCacheEntry { hash: string, parser: string, analysis: FileAnalysis }
+  κ BUILTIN_LANGUAGES: ReadonlySet<string>
   κ CACHE_VERSION
 
 ━━ language-map.ts (24L) [~219T]
@@ -139,7 +143,7 @@
   ↗ createTypescriptParserPlugin from ./typescript-parser.js
   ↗ createCompactFormatterPlugin, formatCompact from ./compact-formatter.js
 
-━━ plugins/core/typescript-parser.ts (687L) [~7,460T]
+━━ plugins/core/typescript-parser.ts (687L) [~7,486T]
   ƒ computeLineDepths(lines: readonly string[]) → number[]
   ƒ findBodyEnd(lines: readonly string[], lineIdx: number, header: string) → number
   ƒ findFunctionEnd(lines: readonly string[], startLine: number) → number
@@ -223,7 +227,7 @@
   ƒ createComplexityPlugin() → CodemapPlugin
   κ COMPLEXITY_KEYWORDS
 
-━━ plugins/optional/csharp-parser.ts (626L) [~7,251T]
+━━ plugins/optional/csharp-parser.ts (631L) [~7,382T]
   ƒ parseVisibility(raw: string | undefined) → CsharpVisibility | undefined
   ƒ isExported(vis: CsharpVisibility | undefined) → boolean
   ƒ parseCsharp(content: string, filePath: string) → FileAnalysis
@@ -240,9 +244,10 @@
   ƒ createCsharpParserPlugin() → CodemapPlugin
   τ CsharpVisibility = 'public' | 'protected' | 'private'
   κ CONTROL_KEYWORDS
+  κ MODIFIER_KEYWORDS
   κ csharpParser: LanguageParser
 
-━━ plugins/optional/dart-parser.ts (589L) [~6,661T]
+━━ plugins/optional/dart-parser.ts (589L) [~6,671T]
   ƒ isDartExported(name: string) → boolean
   ƒ getDartScope(name: string) → |
   ƒ parseDartParams(paramsStr: string) → ParamInfo[]
@@ -261,14 +266,16 @@
   ƒ installHook(dir: string) → boolean
   ƒ uninstallHook(dir: string) → boolean
 
-━━ plugins/optional/go-parser.ts (360L) [~3,844T]
+━━ plugins/optional/go-parser.ts (373L) [~4,104T]
   ƒ isExported(name: string) → boolean
   ƒ parseGoParams(paramsStr: string) → ParamInfo[]
   ƒ parseGoReturnType(returnStr: string) → string
   ƒ extractStructFields(bodyLines: readonly string[]) → {
   ƒ extractInterfaceMethods(bodyLines: readonly string[]) → {
+  ƒ isExternalGoImport(from: string) → boolean
   ƒ parseGo(content: string, filePath: string) → FileAnalysis
   ƒ createGoParserPlugin() → CodemapPlugin
+  κ GO_STDLIB_ROOTS
   κ goParser: LanguageParser
 
 ━━ plugins/optional/ignore.ts (17L) [~256T]
@@ -299,7 +306,7 @@
   ↗ createRubyParserPlugin from ./ruby-parser.js
   ↗ createDartParserPlugin from ./dart-parser.js
 
-━━ plugins/optional/java-parser.ts (481L) [~5,377T]
+━━ plugins/optional/java-parser.ts (485L) [~5,496T]
   ƒ parseVisibility(raw: string | undefined) → JavaVisibility | undefined
   ƒ isExported(vis: JavaVisibility | undefined) → boolean
   ƒ parseJava(content: string, filePath: string) → FileAnalysis
@@ -315,6 +322,7 @@
   ƒ createJavaParserPlugin() → CodemapPlugin
   τ JavaVisibility = 'public' | 'protected' | 'private'
   κ CONTROL_KEYWORDS
+  κ MODIFIER_KEYWORDS
   κ javaParser: LanguageParser
 
 ━━ plugins/optional/json-formatter.ts (60L) [~516T]
@@ -322,7 +330,7 @@
   ƒ createJsonFormatterPlugin() → CodemapPlugin
   κ jsonFormatter: OutputFormatter
 
-━━ plugins/optional/kotlin-parser.ts (503L) [~5,694T]
+━━ plugins/optional/kotlin-parser.ts (503L) [~5,705T]
   ƒ parseVisibility(raw: string | undefined) → KotlinVisibility | undefined
   ƒ mapScope(vis: KotlinVisibility | undefined) → | | | undefined
   ƒ isExported(vis: KotlinVisibility | undefined) → boolean
@@ -337,14 +345,14 @@
   τ KotlinVisibility = 'public' | 'protected' | 'private' | 'internal'
   κ kotlinParser: LanguageParser
 
-━━ plugins/optional/llms-txt-formatter.ts (118L) [~1,174T]
+━━ plugins/optional/llms-txt-formatter.ts (121L) [~1,246T]
   ƒ formatLlmsTxt(result: ScanResult) → string
   ƒ formatFileStructure(file: FileAnalysis, lines: string[])
   ƒ formatSig(func: FunctionInfo) → string
   ƒ createLlmsTxtFormatterPlugin() → CodemapPlugin
   κ llmsTxtFormatter: OutputFormatter
 
-━━ plugins/optional/markdown-formatter.ts (185L) [~1,881T]
+━━ plugins/optional/markdown-formatter.ts (188L) [~1,942T]
   ƒ formatMarkdown(result: ScanResult) → string
   ƒ formatFileContent(file: FileAnalysis, lines: string[])
   ƒ formatFuncSig(func: FunctionInfo) → string
@@ -359,7 +367,7 @@
   ƒ splitWorkspaces(result: ScanResult, workspaces: readonly string[]) → Record<string, ScanResult>
   ƒ createMonorepoPlugin() → CodemapPlugin
 
-━━ plugins/optional/php-parser.ts (437L) [~4,528T]
+━━ plugins/optional/php-parser.ts (437L) [~4,539T]
   ƒ parsePhp(content: string, filePath: string) → FileAnalysis
   ƒ extractPhpClassMethods(bodyLines: readonly string[]) → FunctionInfo[]
   ƒ extractPhpInterfaceMethods(bodyLines: readonly string[]) → FunctionInfo[]
@@ -385,7 +393,7 @@
   ƒ createPythonParserPlugin() → CodemapPlugin
   κ pythonParser: LanguageParser
 
-━━ plugins/optional/ruby-parser.ts (342L) [~3,559T]
+━━ plugins/optional/ruby-parser.ts (355L) [~3,762T]
   ƒ findRubyBlockEnd(lines: readonly string[], startLine: number) → number
   ƒ parseRubyParams(paramsStr: string) → ParamInfo[]
   ƒ parseRuby(content: string, filePath: string) → FileAnalysis
@@ -393,7 +401,7 @@
   κ BLOCK_OPENERS
   κ rubyParser: LanguageParser
 
-━━ plugins/optional/rust-parser.ts (527L) [~5,425T]
+━━ plugins/optional/rust-parser.ts (527L) [~5,478T]
   ƒ parseRust(content: string, filePath: string) → FileAnalysis
   ƒ extractRustGenerics(genericStr: string) → string[]
   ƒ parseUseStatement(path: string, isPub: boolean, imports: ImportInfo[], exports: ExportInfo[])
@@ -409,7 +417,7 @@
   ƒ createRustParserPlugin() → CodemapPlugin
   κ rustParser: LanguageParser
 
-━━ plugins/optional/swift-parser.ts (596L) [~6,105T]
+━━ plugins/optional/swift-parser.ts (596L) [~6,115T]
   ƒ parseVisibility(raw: string | undefined) → SwiftVisibility | undefined
   ƒ mapScope(vis: SwiftVisibility | undefined) → | | | undefined
   ƒ isExported(vis: SwiftVisibility | undefined) → boolean
@@ -432,11 +440,12 @@
   ƒ getFormatterPlugins(formats: readonly string[]) → CodemapPlugin[]
   ƒ getFeaturePlugins()
 
-━━ scanner.ts (159L) [~2,366T]
+━━ scanner.ts (167L) [~2,529T]
   ƒ getLanguageForExtension(ext: string) → string | undefined
   ƒ getSupportedExtensions() → string[]
   ƒ compareNames(a: string, b: string) → number
   ƒ walkSourceFiles(root: string, options?: ScanDirectoryOptions) → SourceFileEntry[]
+  ƒ lookupExtra(map: Readonly<Record<string, string>>| undefined, ext: string) → string | undefined
   ƒ safeRealpath(path: string) → string | null
   ƒ scanDirectory(root: string, options?: ScanDirectoryOptions) → ScannedFile[]
   ƒ readSourceFile(absolutePath: string) → string | null
@@ -444,7 +453,7 @@
   ƒ readIgnorePatterns(root: string, cwd?: string) → string[]
   ◇ SourceFileEntry { absolutePath: string, relativePath: string, language: string }
   ◇ ScannedFile ← SourceFileEntry { content: string }
-  ◇ ScanDirectoryOptions { ignorePatterns?: readonly string[]| undefined, languages?: readonly string[]| undefined, changedFiles?: readonly string[]| undefined }
+  ◇ ScanDirectoryOptions { ignorePatterns?: readonly string[]| undefined, languages?: readonly string[]| undefined, changedFiles?: readonly string[]| undefined, extraExtensions?: Readonly<Record<string, string>>| undefined }
 
 ━━ token-estimator.ts (41L) [~610T]
   ƒ estimateTokens(content: string, language?: LanguageId | string) → number
@@ -452,7 +461,7 @@
   ƒ countLoc(content: string) → number
   κ CHARS_PER_TOKEN: Record<string, number>
 
-━━ types.ts (281L) [~3,011T]
+━━ types.ts (288L) [~3,336T]
   ◇ WatchConfig { debounce?: number | undefined, polling?: boolean | undefined, interval?: number | undefined }
   ◇ CodemapConfig { root: string, output: string, format: FormatType | readonly FormatType[], languages?: readonly LanguageId[]| undefined, ignore?: readonly string[]| undefined, incremental?: boolean | undefined, watch?: WatchConfig | boolean | undefined, complexity?: boolean | undefined, tokenCounts?: boolean | undefined, monorepo?: boolean | undefined }
   ◇ ScanOptions { format?: FormatType | readonly FormatType[]| undefined, incremental?: boolean | undefined, complexity?: boolean | undefined, tokenCounts?: boolean | undefined, monorepo?: boolean | undefined, ignore?: readonly string[]| undefined, languages?: readonly LanguageId[]| undefined }
@@ -502,7 +511,7 @@
   τ KernelEvent = | 'plugin:registered' | 'plugin:unregistered' | 'scan:start' | 'scan:file' | ...
   τ EventListener = (...args: unknown[])=>void
 
-━━ utils/brace-counter.ts (93L) [~1,143T]
+━━ utils/brace-counter.ts (114L) [~1,579T]
   ƒ createBraceState() → BraceState
   ƒ updateBraceState(state: BraceState, ch: string)
   ƒ countBraceDepth(line: string) → number
@@ -510,7 +519,9 @@
   ƒ findBlockEnd(lines: readonly string[], startLine: number) → number
   ƒ extractBraceContent(text: string, startPos: number) → string
   ƒ isClosingBraceLine(line: string) → boolean
+  ƒ joinAllmanBraces(lines: readonly string[]) → string[]
   ◇ BraceState { braces: number, parens: number, brackets: number }
+  κ NO_JOIN_ENDINGS
 
 ━━ utils/comment-stripper.ts (417L) [~3,739T]
   ƒ blankEscape(content: string, i: number) → string
@@ -545,9 +556,9 @@
   κ regexCache
   κ DEFAULT_IGNORE_PATTERNS: readonly string[]
 
-━━ utils/index.ts (28L) [~195T]
+━━ utils/index.ts (29L) [~200T]
   ↗ stripComments from ./comment-stripper.js
-  ↗ createBraceState, updateBraceState, countBraceDepth, countParenDepth, findBlockEnd, extractBraceContent, isClosingBraceLine from ./brace-counter.js
+  ↗ createBraceState, updateBraceState, countBraceDepth, countParenDepth, findBlockEnd, extractBraceContent, isClosingBraceLine, joinAllmanBraces from ./brace-counter.js
   ↗ BraceState from ./brace-counter.js
   ↗ truncateType, simplifyType, cleanReturnType from ./type-truncator.js
   ↗ globToRegex, matchGlob, shouldIgnore, DEFAULT_IGNORE_PATTERNS from ./glob-matcher.js
@@ -559,10 +570,11 @@
   ƒ cleanReturnType(raw: string) → string
   κ DEFAULT_MAX_LENGTH
 
-━━ watcher.ts (143L) [~1,563T]
+━━ watcher.ts (186L) [~2,185T]
   ƒ createFileWatcher(kernel: Kernel, config: CodemapConfig, debounceMs?: number) → CodemapWatcher
   τ WatchChangeListener = (event: WatchEvent)=>void
   τ WatchErrorListener = (error: Error)=>void
+  κ DEFAULT_POLL_INTERVAL
 
 
 ## DEPENDENCY GRAPH
@@ -570,7 +582,7 @@
   cli.ts → ./config.js, ./kernel.js, ./errors.js, ./plugins/optional/git-hooks.js, ./plugins/optional/claude-md.js, ./watcher.js, ./types.js
   config.ts → ./types.js, ./errors.js
   index.ts → ./types.js, ./config.js, ./builder.js, ./kernel.js
-  kernel.ts → ./types.js, ./errors.js, ./scanner.js, ./token-estimator.js, ./plugins/registry.js
+  kernel.ts → ./types.js, ./errors.js, ./scanner.js, ./language-map.js, ./token-estimator.js, ./plugins/registry.js
   language-map.ts → ./types.js
   plugins/core/compact-formatter.ts → ../../types.js, ../../utils/display-path.js
   plugins/core/typescript-parser.ts → ../../types.js, ../../utils/comment-stripper.js, ../../utils/brace-counter.js, ../../utils/type-truncator.js, ../../token-estimator.js
@@ -609,7 +621,7 @@
   config.ts ← cli.ts, index.ts
   errors.ts ← cli.ts, config.ts, kernel.ts
   kernel.ts ← builder.ts, cli.ts, index.ts, watcher.ts
-  language-map.ts ← plugins/registry.ts, scanner.ts
+  language-map.ts ← kernel.ts, plugins/registry.ts, scanner.ts
   plugins/core/compact-formatter.ts ← plugins/registry.ts
   plugins/core/typescript-parser.ts ← plugins/registry.ts
   plugins/optional/claude-md.ts ← cli.ts, plugins/registry.ts
@@ -649,5 +661,6 @@
   ⚠ kernel.ts: createKernel
   ⚠ plugins/optional/monorepo.ts: splitWorkspaces
   ⚠ plugins/registry.ts: getParserPlugin
-  ⚠ scanner.ts: getLanguageForExtension, getSupportedExtensions, scanDirectory, SourceFileEntry, ScannedFile, ScanDirectoryOptions
+  ⚠ scanner.ts: getSupportedExtensions, scanDirectory, SourceFileEntry, ScannedFile, ScanDirectoryOptions
   ⚠ token-estimator.ts: estimateOutputTokens
+  ⚠ watcher.ts: DEFAULT_POLL_INTERVAL

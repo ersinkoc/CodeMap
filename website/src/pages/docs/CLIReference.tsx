@@ -17,11 +17,12 @@ Commands:
 Options:
   --format=<type>     Output format: compact, json, markdown, llms-txt
   --watch, -w         Watch mode with auto-regeneration
-  --incremental, -i   Only scan git-changed files
+  --incremental, -i   Re-parse only files whose content changed since the
+                      last run (content-hash cache in <output>/cache.json)
   --full              Force full rescan
   --complexity        Enable complexity scoring
   --monorepo          Enable workspace detection
-  --debounce=<ms>     Watch debounce interval (default: 300)
+  --debounce=<ms>     Watch debounce interval (default: watch.debounce or 300)
   --help, -h          Show this help
   --version, -v       Show version
 
@@ -114,6 +115,10 @@ const options = [
         Scans once, then rescans whenever a file under the root changes and rewrites the output files. Changes in
         the output directory and in ignored paths do not trigger a rescan. Stop with Ctrl+C. Only applies to the
         plain scan, not to <code className="text-sky-400">inject</code> or <code className="text-sky-400">stats</code>.
+        Uses <code className="text-sky-400">fs.watch</code>; with{' '}
+        <code className="text-sky-400">watch: {'{'} polling: true {'}'}</code> in the config file it polls the source
+        files every <code className="text-sky-400">watch.interval</code> ms (default 1000) instead (see{' '}
+        <Link to="/docs/configuration" className="text-sky-400 hover:text-sky-300">Configuration</Link>).
       </>
     ),
   },
@@ -125,8 +130,7 @@ const options = [
         <code className="text-sky-400">&lt;output&gt;/cache.json</code>; files whose content has not changed since the
         previous run are not parsed again. The map is the same as a full scan.{' '}
         <code className="text-sky-400">stats.json</code> then reports <code className="text-sky-400">"incremental": true</code>{' '}
-        and <code className="text-sky-400">changedFiles</code>. (The help text's "git-changed files" is inaccurate:
-        git is not used.)
+        and <code className="text-sky-400">changedFiles</code>. Git is not used.
       </>
     ),
   },
@@ -165,12 +169,13 @@ const options = [
     flag: '--debounce=<ms>',
     description: (
       <>
-        Delay in milliseconds before a watch-mode rescan (default 300). Must be a whole number.
+        Delay in milliseconds before a watch-mode rescan (default: <code className="text-sky-400">watch.debounce</code>{' '}
+        from the config, otherwise 300). Must be a whole number.
       </>
     ),
   },
   { flag: '--help, -h', description: <>Prints the help text and exits.</> },
-  { flag: '--version, -v', description: <>Prints the version (<code className="text-sky-400">0.3.0</code>) and exits.</> },
+  { flag: '--version, -v', description: <>Prints the version (<code className="text-sky-400">0.3.1</code>) and exits.</> },
 ]
 
 export function CLIReference() {
@@ -178,7 +183,7 @@ export function CLIReference() {
     <div className="max-w-4xl mx-auto px-4 sm:px-6 lg:px-8 py-12">
       <h1 className="text-4xl font-bold text-white mb-4">CLI Reference</h1>
       <p className="text-lg text-slate-300 mb-8">
-        The <code className="text-sky-400">codemap</code> command, as of version 0.3.0. Run it from the project
+        The <code className="text-sky-400">codemap</code> command, as of version 0.3.1. Run it from the project
         directory: config files, <code className="text-sky-400">CLAUDE.md</code>, git hooks and the default output
         directory are all resolved against the current directory.
       </p>
@@ -252,7 +257,7 @@ export function CLIReference() {
                 ['compact', 'map.txt'],
                 ['json', 'map.json'],
                 ['markdown', 'map.md'],
-                ['llms-txt', 'map.txt'],
+                ['llms-txt', 'map.txt (llms.txt when compact is also selected)'],
                 ['(always)', 'stats.json'],
                 ['(with --incremental)', 'cache.json'],
               ].map(([format, file]) => (
@@ -265,10 +270,10 @@ export function CLIReference() {
           </table>
         </div>
         <p className="text-slate-300 mt-4">
-          <strong className="text-white">Note:</strong> <code className="text-sky-400">compact</code> and{' '}
-          <code className="text-sky-400">llms-txt</code> both use <code className="text-sky-400">map.txt</code>, so with{' '}
-          <code className="text-sky-400">--format=compact,llms-txt</code> the llms.txt output overwrites the compact
-          map. Pick one of the two.
+          With <code className="text-sky-400">--format=compact,llms-txt</code> the compact map goes to{' '}
+          <code className="text-sky-400">map.txt</code> and the llms-txt output to{' '}
+          <code className="text-sky-400">llms.txt</code>. On its own, llms-txt is written to{' '}
+          <code className="text-sky-400">map.txt</code> (as in 0.3.0).
         </p>
       </section>
 

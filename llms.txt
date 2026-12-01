@@ -27,14 +27,14 @@ const map = await scan('./src');
 - `.languages([...])` - Restrict languages
 - `.incremental()` - Reuse parse results of unchanged files (content-hash cache in .codemap/cache.json)
 - `.withComplexity()` - Enable complexity scoring
-- `.withTokenCounts()` - Enable token estimation
+- `.withTokenCounts()` - Deprecated no-op (token estimates are always computed)
 - `.watch()` - Start watching for changes
 - `.scan()` - Execute scan
 
 ### CLI
 - `npx @oxog/codemap` - Scan with defaults
 - `npx @oxog/codemap --watch` - Watch mode
-- `npx @oxog/codemap --incremental` - Incremental scan
+- `npx @oxog/codemap --incremental` - Re-parse only files whose content changed (content-hash cache)
 - `npx @oxog/codemap . --monorepo` - Per-workspace results for a monorepo root
 - `npx @oxog/codemap stats ./lib` - File/line/token counts for a root
 - `npx @oxog/codemap inject` - Inject into CLAUDE.md
@@ -46,6 +46,7 @@ typescript (.ts .tsx .js .jsx .mjs .mts .cjs .cts), go, python, rust, php, java,
 
 ### Formats
 compact (default), json, markdown, llms-txt
+CLI files in .codemap/: map.txt (compact), map.json, map.md, map.txt for llms-txt alone or llms.txt when combined with compact
 
 ## Common Patterns
 
@@ -65,11 +66,13 @@ const kotlin = createPlugin({
   },
 });
 await codemap().use(kotlin).scan();
+// A parser named like a built-in language replaces it; a new name (e.g. 'lua' with ['.lua']) adds its extensions to the scan.
 
 ### Watch with callback
 import { codemap } from '@oxog/codemap';
 const w = codemap().root('./src').watch();
 w.on('change', (e) => console.log(e.map.stats.totalTokens));
+// Config file: watch: { polling: true, interval: 1000 } polls instead of fs.watch (network drives, containers)
 
 ## Errors
 

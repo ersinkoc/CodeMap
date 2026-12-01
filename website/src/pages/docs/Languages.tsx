@@ -1,3 +1,4 @@
+import { Link } from 'react-router-dom'
 import { CodeBlock } from '../../components/CodeBlock'
 
 const languages = [
@@ -75,64 +76,65 @@ const sampleOutput = `## EXTERNAL DEPS
   java.util.List: List
   App\\Models\\User: User
   package:http/http.dart: http
+  net/http: http
   dataclasses: dataclass, field
   json: json
   std: fmt
 
 ## FILES
 
-━━ Button.tsx (9L) [~95T]
+━━ Button.tsx (7L) [~58T]
   ⚛ Button({ label }: {label: string})
   🪝 useToggle(initial: boolean)
 
-━━ Cart.cs (6L) [~57T]
+━━ Cart.cs (5L) [~53T]
   ◆ Item (1L)
-  ◆ Cart ⊳ ICart (4L)
+  ◆ Cart ⊳ ICart (3L)
     .Total(items: IEnumerable<Item>) → decimal
   π Shop
 
-━━ Main.kt (5L) [~52T]
+━━ Main.kt (5L) [~57T]
   ƒ async load(id: String) → Order?
   ƒ String.slug() → String
   ◆ Order (1L)
   abstract ◆ Result (1L)
   π shop
 
-━━ Model.swift (8L) [~57T]
+━━ Model.swift (8L) [~45T]
   ◇ Shape
     .area() → Double
   ✦ Circle ← Shape
     .area() → Double
 
-━━ Repo.java (7L) [~74T]
-  ◆ Repo ⊳ Store (7L)
-    .Repo(items: List<T>) → public
+━━ Repo.java (7L) [~66T]
+  ◆ Repo ⊳ Store (5L)
+    .Repo(items: List<T>)
     .first() → T
   π com.shop
 
-━━ Store.php (9L) [~55T]
-  ◆ Store (7L)
+━━ Store.php (11L) [~56T]
+  ◆ Store (9L)
     .__construct($limit: int)
     .find($id: int|string) → ?User
   π App
 
-━━ cart.dart (9L) [~60T]
+━━ cart.dart (9L) [~64T]
   ◆ Cart ⊳ Logger (5L)
     .Cart(items: dynamic)
     .async count() → Future<int>
   Δ Logger
     .log(msg: String)
 
-━━ health.go (13L) [~58T]
+━━ health.go (12L) [~54T]
   ƒ NewChecker(url: string) → *Checker
   ✦ Checker
     .Ping() → error
   π worker
 
-━━ jobs.py (15L) [~109T]
+━━ jobs.py (15L) [~112T]
   ƒ load(path: str) → list[Job]
-  ∂dataclass ◆ Job (4L)
-  ◆ Queue (6L)
+  ∂dataclass ◆ Job (3L)
+  ◆ Queue (8L)
     .__init__(name: str) → None
     .async push(job: Job) → bool
 
@@ -140,20 +142,23 @@ const sampleOutput = `## EXTERNAL DEPS
   ƒ origin() → Point<'static, i32>
   ✦ Point [Debug, Clone]
   Δ Shape
-    .area(&self: Self) → f64;
+    .area(&self: Self) → f64
 
-━━ user.rb (10L) [~41T]
+━━ user.rb (10L) [~40T]
   ◆ User (11L)
-    .initialize(name) → unknown
-    .to_json(*args: Array) → unknown`
+    .name()
+    .initialize(name)
+    .to_json(*args: Array)`
 
 export function Languages() {
   return (
     <div className="max-w-4xl mx-auto px-4 sm:px-6 lg:px-8 py-12">
       <h1 className="text-4xl font-bold text-white mb-4">Supported Languages</h1>
       <p className="text-lg text-slate-300 mb-8">
-        CodeMap 0.3.0 has parsers for 11 languages. The language is chosen by file extension; files with any other
-        extension are not scanned. Parsers for languages that occur in the scanned tree are loaded automatically.
+        CodeMap 0.3.1 has parsers for 11 languages. The language is chosen by file extension; files with any other
+        extension are not scanned unless a{' '}
+        <Link to="/docs/api" className="text-sky-400 hover:text-sky-300">custom parser</Link> is registered for it.
+        Parsers for languages that occur in the scanned tree are loaded automatically.
       </p>
 
       <section className="mb-12">
@@ -193,18 +198,18 @@ export function Languages() {
           behind them, which keeps the package dependency-free but means unusual formatting can be misread.
           Comments and string literals are stripped before declarations are matched.
         </p>
-        <div className="p-4 bg-slate-800 rounded-lg border border-slate-700 text-slate-300 text-sm">
-          <strong className="text-white">Known limitation in 0.3.0:</strong> in the brace-based languages the parsers
-          expect a declaration's opening brace on the same line. Classes written with the brace on the next line
-          (Allman style, the usual layout for C# and PHP/PSR-12) are not detected or lose their methods.
-        </div>
+        <p className="text-slate-300">
+          In the brace-based languages both brace styles work: an opening brace on the declaration's line and one on
+          the next line (Allman style, the usual layout for C# and PHP/PSR-12; supported since 0.3.1).
+        </p>
       </section>
 
       <section className="mb-12">
         <h2 className="text-2xl font-bold text-white mb-4">Real Output</h2>
         <p className="text-slate-300 mb-4">
           One small file per language, mapped with <code className="text-sky-400">codemap</code> (the project-wide
-          sections after the files are omitted):
+          sections after the files are omitted; <code className="text-sky-400">Store.php</code> puts its braces on
+          the next line, PSR-12 style):
         </p>
         <CodeBlock code={sampleOutput} language="text" filename=".codemap/map.txt" />
       </section>

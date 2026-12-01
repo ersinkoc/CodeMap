@@ -1,7 +1,7 @@
 import { Link } from 'react-router-dom'
 import { CodeBlock } from '../../components/CodeBlock'
 
-// All outputs below are real output of `codemap` 0.3.0 for the sample project
+// All outputs below are real output of `codemap` 0.3.1 for the sample project
 // used on the Examples page (only trimmed where noted).
 
 const compactOutput = `# CODEMAP — ./src
@@ -100,6 +100,7 @@ const markdownOutput = `# Codemap — ./src
 > 11 lines | ~78 tokens
 
 - ◇ **Interface** \`Router\`
+  - \`listen(port: number) → void\`
 - ƒ \`createRouter(users: UserService) → Router\`
 
 ### \`services/base.ts\`
@@ -227,7 +228,7 @@ const llmsOutput = `# Codebase Map
 ### models/user.ts
 10 lines, ~47 tokens
 
-- Interface: User { id: string, name: string, email: string }
+- Interface: User { id: string, name: string, email?: string }
 - Type: UserRole = 'admin' | 'member'
 - Enum: Status [Active, Disabled]
 
@@ -235,6 +236,7 @@ const llmsOutput = `# Codebase Map
 11 lines, ~78 tokens
 
 - Interface: Router {  }
+  - listen(port: number) → void
 - Function: createRouter(users: UserService) → Router
 
 ### services/base.ts
@@ -291,7 +293,7 @@ export function OutputFormats() {
               ['compact', 'map.txt', 'Default. The densest format, meant for LLM context.'],
               ['markdown', 'map.md', 'For people: readable on GitHub.'],
               ['json', 'map.json', 'The full scan result, for tools.'],
-              ['llms-txt', 'map.txt', 'Plain-text layout in the style of llms.txt. Uses the same file name as compact.'],
+              ['llms-txt', 'map.txt', 'Plain-text layout in the style of llms.txt. Written to llms.txt instead when compact is also selected.'],
             ].map(([format, file, use]) => (
               <tr key={format} className="border-b border-slate-700 align-top">
                 <td className="py-3 pr-4 font-mono text-sky-400">{format}</td>

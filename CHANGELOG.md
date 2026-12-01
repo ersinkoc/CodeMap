@@ -1,5 +1,30 @@
 # Changelog
 
+## [0.3.1] - 2026-12-01
+
+### Fixed
+
+- **Allman-style braces.** In C#, PHP, Java, TypeScript/JavaScript, Rust, Kotlin, Swift and Dart, a declaration whose opening `{` is on the next line (the usual layout for C# and PHP/PSR-12) was not detected or lost its members: such a Java file produced an empty entry, C#/PHP classes were dropped, and Kotlin/Rust methods were listed as top-level functions. Both brace styles now give the same map.
+- **Custom parsers for new file extensions are used.** A parser registered by a plugin (`codemap().use(plugin)` with `registerParser({ name: 'lua', extensions: ['.lua'] })`) was never called because only built-in extensions were scanned. Its extensions are now discovered and its files appear in the map. Replacing a built-in parser by registering one under the language id (e.g. `'typescript'`) works as before; built-in extensions are always handled by their language's parser.
+- **`--format=compact,llms-txt` no longer overwrites `map.txt`.** Both formats wrote `.codemap/map.txt`. When both are selected, llms-txt now goes to `.codemap/llms.txt`. File names for a single format are unchanged (`--format=llms-txt` alone still writes `map.txt`).
+- **`--help` described `--incremental` as "Only scan git-changed files".** It re-parses only files whose content changed since the last run, using the content-hash cache in `<output>/cache.json`; the help text now says so.
+- **`watch.polling`, `watch.interval` and `watch.debounce` from the config file were ignored.** `codemap --watch` now polls the source files every `watch.interval` ms (default 1000) instead of using `fs.watch` when `watch.polling` is true — for network drives and containers where native events are missed — and uses `watch.debounce` unless `--debounce` is given.
+- **Go**: standard-library imports (`fmt`, `net/http`) were listed in the internal dependency graph; they are now external dependencies.
+- **Java and C#**: a `public` constructor was shown with the modifier as its return type (`.Repo(items: List<T>) → public`).
+- **Rust**: trait method return types kept the trailing `;` (`→ Option<String>;`).
+- **Ruby**: methods were shown with `→ unknown`; `attr_accessor` / `attr_reader` / `attr_writer` attributes were not listed in the map. They now appear as their accessor methods (`.name()`, `.name=(value)`); `properties` still lists them.
+- **TypeScript**: optional interface methods (`stop?(): void`) were not extracted.
+- **llms-txt format**: optional properties and parameters lost their `?`, and interface methods were missing. The llms-txt and Markdown formats also no longer print a dangling `→` for constructors; Markdown now lists interface methods too.
+
+### Deprecated
+
+- `tokenCounts` (config and `scan()` option) and `codemap().withTokenCounts()` never had an effect: token estimates are always computed. They are kept as documented no-ops and will be removed in a future major version.
+
+### Changed
+
+- The incremental cache format version was bumped, so the first `--incremental` run after upgrading re-parses every file once (cached 0.3.0 results came from the older parsers).
+- `codemap init` no longer writes `tokenCounts: true` into `codemap.config.mjs`.
+
 ## 0.3.0 (2026-11-30)
 
 ### Fixed

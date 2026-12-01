@@ -10,8 +10,8 @@ const configOptions = [
   ['incremental', 'boolean', 'false', 'Reuse parse results for unchanged files via <output>/cache.json.'],
   ['complexity', 'boolean', 'false', 'Compute a heuristic complexity score per file (see the --complexity flag).'],
   ['monorepo', 'boolean', 'false', 'Detect workspaces and attach per-workspace results.'],
-  ['tokenCounts', 'boolean', 'true', 'Accepted, but has no effect in 0.3.0: token estimates are always computed.'],
-  ['watch', 'boolean | WatchConfig', '—', 'Accepted by the type, but the CLI does not read it; use --watch / --debounce or the watch() API.'],
+  ['tokenCounts', 'boolean', 'true', 'Deprecated, no effect: token estimates are always computed.'],
+  ['watch', 'WatchConfig', '—', 'Settings for codemap --watch: debounce, polling, interval (see Watch Mode below). Does not start watching by itself.'],
 ]
 
 const builtInIgnores = [
@@ -141,6 +141,33 @@ export default defineConfig({
       </section>
 
       {/* Ignoring files */}
+      {/* Watch */}
+      <section className="mb-12">
+        <h2 className="text-2xl font-bold text-white mb-4">Watch Mode</h2>
+        <p className="text-slate-300 mb-4">
+          <code className="text-sky-400">codemap --watch</code> uses Node's recursive{' '}
+          <code className="text-sky-400">fs.watch</code>. On file systems where native change events are unreliable
+          (network drives, some containers and VMs), turn on polling: the source files under the root are checked
+          every <code className="text-sky-400">interval</code> milliseconds.
+        </p>
+        <CodeBlock
+          code={`export default {
+  watch: {
+    debounce: 300,   // ms to wait after the last change (--debounce overrides it)
+    polling: true,   // poll instead of fs.watch
+    interval: 1000,  // polling interval in ms (default 1000)
+  },
+}`}
+          language="javascript"
+          filename="codemap.config.mjs"
+        />
+        <p className="text-slate-300 mt-4">
+          The builder's <code className="text-sky-400">watch()</code> method always uses{' '}
+          <code className="text-sky-400">fs.watch</code>, with the debounce set by{' '}
+          <code className="text-sky-400">.debounce(ms)</code>.
+        </p>
+      </section>
+
       <section className="mb-12">
         <h2 className="text-2xl font-bold text-white mb-4">Ignoring Files</h2>
         <p className="text-slate-300 mb-4">

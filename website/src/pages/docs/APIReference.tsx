@@ -8,7 +8,7 @@ const builderMethods = [
   ['languages(langs: LanguageId[])', 'Only scan these languages.'],
   ['incremental()', 'Reuse parse results of unchanged files via .codemap/cache.json in the current directory.'],
   ['withComplexity()', 'Compute per-file complexity scores.'],
-  ['withTokenCounts()', 'Kept for compatibility; token estimates are always computed.'],
+  ['withTokenCounts()', 'Deprecated, no effect: token estimates are always computed.'],
   ['monorepo()', 'Detect workspaces and fill result.workspaces.'],
   ['debounce(ms: number)', 'Debounce for watch(). Default 300.'],
   ['use(plugin: CodemapPlugin)', 'Register a custom plugin (see Plugins below).'],
@@ -30,7 +30,7 @@ export function APIReference() {
     <div className="max-w-4xl mx-auto px-4 sm:px-6 lg:px-8 py-12">
       <h1 className="text-4xl font-bold text-white mb-4">API Reference</h1>
       <p className="text-lg text-slate-300 mb-8">
-        Everything exported by <code className="text-sky-400">@oxog/codemap</code> 0.3.0. The package ships ESM and
+        Everything exported by <code className="text-sky-400">@oxog/codemap</code> 0.3.1. The package ships ESM and
         CommonJS builds with type definitions and needs Node.js 22 or later. Unlike the CLI, the API returns results
         in memory and does not write map files.
       </p>
@@ -91,7 +91,7 @@ console.log(map.output) // the JSON map as a string`}
   readonly format?: FormatType | readonly FormatType[] | undefined
   readonly incremental?: boolean | undefined
   readonly complexity?: boolean | undefined
-  readonly tokenCounts?: boolean | undefined // no effect in 0.3.0
+  readonly tokenCounts?: boolean | undefined // deprecated, no effect
   readonly monorepo?: boolean | undefined
   readonly ignore?: readonly string[] | undefined
   readonly languages?: readonly LanguageId[] | undefined
@@ -323,12 +323,48 @@ console.log(map.output)`}
           filename="file-list.ts"
         />
         <div className="p-4 bg-slate-800 rounded-lg border border-slate-700 text-slate-300 text-sm my-6">
-          <strong className="text-white">Parsers:</strong> files are selected and matched to a parser by the built-in
-          extension table, so a custom parser must be registered under one of the{' '}
+          <strong className="text-white">Parsers:</strong> a parser registered under one of the{' '}
           <Link to="/docs/languages" className="text-sky-400 hover:text-sky-300">language ids</Link> (e.g.{' '}
-          <code className="text-sky-400">name: 'python'</code>) to replace that language's parser. A parser for a new
-          extension is never called in 0.3.0.
+          <code className="text-sky-400">name: 'python'</code>) replaces that language's parser for all of its
+          extensions. A parser with a new name adds its extensions to the scan: files with those extensions are
+          found and passed to it. Built-in extensions (<code className="text-sky-400">.ts</code>,{' '}
+          <code className="text-sky-400">.go</code>, …) always go to their language's parser.
         </div>
+        <CodeBlock
+          code={`import { codemap, createPlugin, type FileAnalysis } from '@oxog/codemap'
+
+// Map .lua files: list their top-level functions.
+const lua = createPlugin({
+  name: 'lua',
+  version: '1.0.0',
+  install(kernel) {
+    kernel.registerParser({
+      name: 'lua',
+      extensions: ['.lua'],
+      parse: (content, filePath): FileAnalysis => ({
+        path: filePath,
+        // Languages outside the built-in LanguageId union need a cast
+        language: 'lua' as FileAnalysis['language'],
+        loc: content.split('\n').length,
+        estimatedTokens: Math.ceil(content.length / 4),
+        functions: [...content.matchAll(/^function\s+(\w+)/gm)].map((m) => ({
+          name: m[1] ?? '',
+          params: [],
+          returnType: '',
+          exported: true,
+          loc: 1,
+        })),
+        imports: [], exports: [], classes: [], interfaces: [], types: [], enums: [], constants: [],
+      }),
+    })
+  },
+})
+
+const map = await codemap().root('./src').use(lua).scan()
+console.log(map.stats.languageBreakdown) // includes lua: <number of .lua files>`}
+          language="typescript"
+          filename="lua-parser.ts"
+        />
         <CodeBlock
           code={`interface CodemapPlugin<TContext = CodemapContext> {
   readonly name: string

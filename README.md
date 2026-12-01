@@ -4,7 +4,9 @@ AST-based codebase structure extractor for token-efficient LLM navigation.
 
 Scans your codebase and produces a compact structural map — function signatures, class hierarchies, type definitions, dependency graphs — that fits into an LLM's context window at **10-25x fewer tokens** than reading raw source files.
 
-**v0.3.0** makes the documented features real: incremental re-parsing, monorepo workspaces, config files and watch-mode map writing now work, and the parsers handle generic classes, nested generics, `export default`, regex literals and multi-line strings found in real code. See the [CHANGELOG](./CHANGELOG.md).
+**v0.3.1** parses Allman-style braces (`{` on the next line, as in C# and PHP/PSR-12), runs custom parsers for new file extensions, writes `--format=compact,llms-txt` to two separate files and reads `watch.polling` / `watch.interval` from the config.
+
+**v0.3.0** made the documented features real: incremental re-parsing, monorepo workspaces, config files and watch-mode map writing now work, and the parsers handle generic classes, nested generics, `export default`, regex literals and multi-line strings found in real code. See the [CHANGELOG](./CHANGELOG.md).
 
 ## Install
 
@@ -91,9 +93,11 @@ const map = await codemap()
   .languages(['typescript', 'go'])
   .incremental()
   .withComplexity()
-  .withTokenCounts()
   .scan();
 ```
+
+Token estimates (`estimatedTokens`, `stats.totalTokens`) are always computed; `withTokenCounts()` and the
+`tokenCounts` option are deprecated no-ops kept for compatibility.
 
 ### Watch Mode
 
@@ -113,6 +117,11 @@ watcher.on('change', (event) => {
 process.on('SIGINT', () => watcher.close());
 ```
 
+`codemap --watch` uses recursive `fs.watch`. On file systems where native change events are unreliable
+(network drives, some containers and VMs), set `watch: { polling: true, interval: 1000 }` in the config file to
+poll the source files every `interval` milliseconds (default 1000) instead. `watch.debounce` sets the default
+debounce (`--debounce` overrides it). The `watch` setting does not start watch mode by itself.
+
 ### CLI
 
 ```bash
@@ -125,8 +134,12 @@ npx @oxog/codemap ./lib --format=json
 # Watch mode
 npx @oxog/codemap --watch --debounce=500
 
-# Incremental scan
+# Incremental scan: re-parse only files whose content changed since the last run
+# (content-hash cache in .codemap/cache.json; the map is identical to a full scan)
 npx @oxog/codemap --incremental
+
+# Several formats at once (compact → map.txt, llms-txt → llms.txt)
+npx @oxog/codemap --format=compact,llms-txt
 
 # Enable complexity scoring
 npx @oxog/codemap --complexity
@@ -175,6 +188,27 @@ const kotlinPlugin = createPlugin({
 
 const map = await codemap().use(kotlinPlugin).scan();
 ```
+
+A parser named like a built-in language (`'kotlin'` above) replaces that language's parser. A parser with a new
+name adds its extensions to the scan:
+
+```typescript
+const luaPlugin = createPlugin({
+  name: 'lua',
+  version: '1.0.0',
+  install(kernel) {
+    kernel.registerParser({
+      name: 'lua',
+      extensions: ['.lua'], // .lua files are now discovered and passed to parse()
+      parse(content, filePath) {
+        return { /* FileAnalysis */ };
+      },
+    });
+  },
+});
+```
+
+Built-in extensions (`.ts`, `.go`, …) always go to the built-in language's parser (or its replacement).
 
 ## Output Example
 
@@ -226,12 +260,12 @@ const map = await codemap().use(kotlinPlugin).scan();
 
 ## Output Formats
 
-| Format | Use Case | Token Efficiency |
-|--------|----------|-----------------|
-| `compact` | LLM context injection (default) | Best |
-| `json` | Programmatic consumption | Good |
-| `markdown` | Human reading, GitHub | Good |
-| `llms-txt` | llms.txt spec compliance | Good |
+| Format | CLI output file | Use Case | Token Efficiency |
+|--------|-----------------|----------|-----------------|
+| `compact` | `map.txt` | LLM context injection (default) | Best |
+| `json` | `map.json` | Programmatic consumption | Good |
+| `markdown` | `map.md` | Human reading, GitHub | Good |
+| `llms-txt` | `map.txt`, or `llms.txt` when `compact` is also selected | llms.txt spec compliance | Good |
 
 ## Symbol Legend
 
@@ -264,8 +298,8 @@ export default defineConfig({
   ignore: ['**/*.test.ts'],
   incremental: true,
   complexity: true,
-  tokenCounts: true,
   monorepo: true,
+  watch: { debounce: 300, polling: false, interval: 1000 }, // used by `codemap --watch`
 });
 ```
 
