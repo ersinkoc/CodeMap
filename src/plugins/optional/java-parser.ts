@@ -577,6 +577,7 @@ function collectJavaSignature(lines: readonly string[], startLine: number): stri
 
 function extractParamsFromSignature(signature: string): string {
   const openIdx = signature.indexOf('(');
+  /* v8 ignore next -- callers only pass signatures matched with `\(` */
   if (openIdx === -1) return '';
 
   let depth = 0;
@@ -600,13 +601,15 @@ function extractJavaGenerics(str: string): string[] {
 
   for (const ch of str) {
     if (ch === '<') {
-      /* v8 ignore next 2 -- nested generics blocked by regex [^>]* */
+      /* v8 ignore start -- nested generics blocked by regex [^>]* */
       depth++;
       current += ch;
+      /* v8 ignore stop */
     } else if (ch === '>') {
-      /* v8 ignore next 2 -- nested generics blocked by regex [^>]* */
+      /* v8 ignore start -- nested generics blocked by regex [^>]* */
       depth--;
       current += ch;
+      /* v8 ignore stop */
     } else if (ch === ',' && depth === 0) {
       const trimmed = current.trim();
       if (trimmed) result.push(trimmed);

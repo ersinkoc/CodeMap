@@ -449,6 +449,7 @@ function collectDartSignature(lines: readonly string[], startLine: number): stri
  */
 function extractParenContent(signature: string): string {
   const openIdx = signature.indexOf('(');
+  /* v8 ignore next -- callers only pass signatures matched with `\(` */
   if (openIdx === -1) return '';
 
   let depth = 0;

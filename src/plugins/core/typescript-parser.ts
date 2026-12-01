@@ -91,6 +91,7 @@ function computeLineDepths(lines: readonly string[]): number[] {
 function findBodyEnd(lines: readonly string[], lineIdx: number, header: string): number {
   const line = lines[lineIdx]!;
   const col = line.indexOf(header) + header.length - 1;
+  /* v8 ignore next -- `header` is a match of this line and always ends with `{` */
   if (col < 0 || line[col] !== '{') return findBlockEnd(lines, lineIdx);
   let depth = 0;
   for (let i = lineIdx; i < lines.length; i++) {

@@ -96,6 +96,7 @@ export function createFileWatcher(
   }
 
   async function handleChange(): Promise<void> {
+    /* v8 ignore next -- defensive: the timer is never armed while scanning and close() clears it */
     if (isScanning || closed) return;
     isScanning = true;
 
