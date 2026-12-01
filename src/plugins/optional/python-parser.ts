@@ -18,7 +18,7 @@ import type {
   LanguageParser,
 } from '../../types.js';
 import { stripComments } from '../../utils/comment-stripper.js';
-import { truncateType, simplifyType } from '../../utils/type-truncator.js';
+import { truncateType, simplifyType, splitTopLevel } from '../../utils/type-truncator.js';
 import { estimateTokens, countLoc } from '../../token-estimator.js';
 
 /**
@@ -427,7 +427,7 @@ function parsePython(content: string, filePath: string): FileAnalysis {
       const implementsList: string[] = [];
 
       if (basesStr.trim()) {
-        const bases = basesStr.split(',').map((b) => b.trim()).filter(Boolean);
+        const bases = splitTopLevel(basesStr);
         for (const base of bases) {
           // Skip metaclass=..., keyword arguments
           if (base.includes('=')) continue;

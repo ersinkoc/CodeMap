@@ -24,7 +24,7 @@ import type {
 } from '../../types.js';
 import { stripComments } from '../../utils/comment-stripper.js';
 import { findBlockEnd, joinAllmanBraces } from '../../utils/brace-counter.js';
-import { truncateType, simplifyType } from '../../utils/type-truncator.js';
+import { truncateType, simplifyType, splitTopLevel } from '../../utils/type-truncator.js';
 import { estimateTokens, countLoc } from '../../token-estimator.js';
 
 // ─── Visibility Helpers ───────────────────────────────────────────
@@ -396,13 +396,12 @@ function parseKotlin(content: string, filePath: string): FileAnalysis {
       const genericsStr = ifaceMatch[4];
       const extendsStr = ifaceMatch[5];
       const extendsArr = extendsStr
-        ? extendsStr
-            .split(',')
-            .map((s) => s.trim().replace(/\(.*\)/, '').trim())
+        ? splitTopLevel(extendsStr)
+            .map((s) => s.replace(/\(.*\)/, '').trim())
             .filter(Boolean)
         : undefined;
       const generics = genericsStr
-        ? genericsStr.split(',').map((s) => s.trim()).filter(Boolean)
+        ? splitTopLevel(genericsStr)
         : undefined;
 
       const hasBody = trimmed.includes('{');
@@ -434,9 +433,8 @@ function parseKotlin(content: string, filePath: string): FileAnalysis {
       const isCompanion = trimmed.includes('companion');
       const implementsStr = objectMatch[3];
       const implementsArr = implementsStr
-        ? implementsStr
-            .split(',')
-            .map((s) => s.trim().replace(/\(.*\)/, '').trim())
+        ? splitTopLevel(implementsStr)
+            .map((s) => s.replace(/\(.*\)/, '').trim())
             .filter(Boolean)
         : undefined;
 
@@ -472,9 +470,8 @@ function parseKotlin(content: string, filePath: string): FileAnalysis {
       const name = enumClassMatch[2]!;
       const implementsStr = enumClassMatch[3];
       const implementsArr = implementsStr
-        ? implementsStr
-            .split(',')
-            .map((s) => s.trim().replace(/\(.*\)/, '').trim())
+        ? splitTopLevel(implementsStr)
+            .map((s) => s.replace(/\(.*\)/, '').trim())
             .filter(Boolean)
         : undefined;
 
@@ -514,10 +511,7 @@ function parseKotlin(content: string, filePath: string): FileAnalysis {
       let implementsArr: string[] | undefined;
 
       if (superStr) {
-        const supers = superStr
-          .split(',')
-          .map((s) => s.trim())
-          .filter(Boolean);
+        const supers = splitTopLevel(superStr);
         for (const s of supers) {
           // If it has parentheses, it's a class constructor call (extends)
           if (s.includes('(') && !extendsName) {

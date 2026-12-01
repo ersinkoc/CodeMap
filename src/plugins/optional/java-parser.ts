@@ -23,7 +23,7 @@ import type {
 } from '../../types.js';
 import { stripComments } from '../../utils/comment-stripper.js';
 import { findBlockEnd, joinAllmanBraces } from '../../utils/brace-counter.js';
-import { truncateType, simplifyType } from '../../utils/type-truncator.js';
+import { truncateType, simplifyType, splitTopLevel } from '../../utils/type-truncator.js';
 import { estimateTokens, countLoc } from '../../token-estimator.js';
 
 // ─── Visibility Helpers ───────────────────────────────────────────
@@ -142,7 +142,7 @@ function parseJava(content: string, filePath: string): FileAnalysis {
       const bodyLines = lines.slice(i + 1, endLine);
       const extendsStr = ifaceMatch[6];
       const extendsArr = extendsStr
-        ? extendsStr.split(',').map((s) => s.trim()).filter(Boolean)
+        ? splitTopLevel(extendsStr)
         : undefined;
       const vis = parseVisibility(ifaceMatch[1]?.trim() as string | undefined);
       pendingAnnotations = [];
@@ -150,7 +150,7 @@ function parseJava(content: string, filePath: string): FileAnalysis {
       // Capture permits clause into implements-like relationship
       const permitsStr = ifaceMatch[7];
       const permitsArr = permitsStr
-        ? permitsStr.split(',').map((s) => s.trim()).filter(Boolean)
+        ? splitTopLevel(permitsStr)
         : undefined;
 
       // Extract generic params with bounds
@@ -209,7 +209,7 @@ function parseJava(content: string, filePath: string): FileAnalysis {
 
     // ─── Classes ──────────────────────────────────────────
     const classMatch = trimmed.match(
-      /^(public\s+|protected\s+|private\s+)?(static\s+)?(abstract\s+)?(final\s+)?(sealed\s+)?class\s+(\w+)(?:<(?:[^<>]|<(?:[^<>]|<(?:[^<>]|<[^<>]*>)*>)*>)*>)?(?:\s+extends\s+([\w.<>,]+(?:\s*,\s*[\w.<>,]+)*))?(?:\s+implements\s+(.+?))?(?:\s+permits\s+(.+?))?\s*\{/,
+      /^(public\s+|protected\s+|private\s+)?(static\s+)?(abstract\s+)?(final\s+)?(sealed\s+)?class\s+(\w+)(?:<(?:[^<>]|<(?:[^<>]|<(?:[^<>]|<[^<>]*>)*>)*>)*>)?(?:\s+extends\s+([\w.]+(?:\s*<(?:[^<>]|<(?:[^<>]|<(?:[^<>]|<[^<>]*>)*>)*>)*>)?))?(?:\s+implements\s+(.+?))?(?:\s+permits\s+(.+?))?\s*\{/,
     );
     if (classMatch) {
       const endLine = findBlockEnd(lines, i);
@@ -219,14 +219,14 @@ function parseJava(content: string, filePath: string): FileAnalysis {
 
       const implementsStr = classMatch[8];
       const implementsArr = implementsStr
-        ? implementsStr.split(',').map((s) => s.trim()).filter(Boolean)
+        ? splitTopLevel(implementsStr)
         : undefined;
       const extendsName = classMatch[7]?.trim().split(/[<\s]/)[0];
 
       // Capture permits clause and merge into implements
       const permitsStr = classMatch[9];
       const permitsArr = permitsStr
-        ? permitsStr.split(',').map((s) => s.trim()).filter(Boolean)
+        ? splitTopLevel(permitsStr)
         : undefined;
       const mergedImplements = implementsArr || permitsArr
         ? [...(implementsArr ?? []), ...(permitsArr ?? [])]

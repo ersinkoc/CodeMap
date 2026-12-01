@@ -62,3 +62,43 @@ export function cleanReturnType(raw: string): string {
 
   return truncateType(simplifyType(cleaned));
 }
+
+const OPENERS = '<([{';
+const CLOSERS = '>)]}';
+
+/**
+ * Split a comma-separated type list at top-level commas only, so commas
+ * inside generic arguments, parentheses, brackets or braces stay with their
+ * type (`Map<K, V>, Runnable` → `['Map<K, V>', 'Runnable']`). Each part is
+ * trimmed (inner whitespace runs collapsed to one space) and empty parts are
+ * dropped. A `>` that is part of an arrow
+ * (`->`, `=>`) does not close a bracket.
+ *
+ * @param list - Raw list text, e.g. a heritage clause
+ * @returns Trimmed, non-empty top-level items
+ *
+ * @example
+ * ```typescript
+ * splitTopLevel('Base<A, B>(), Comparable<Pair<Int, Int>>');
+ * // ['Base<A, B>()', 'Comparable<Pair<Int, Int>>']
+ * ```
+ */
+export function splitTopLevel(list: string): string[] {
+  const parts: string[] = [];
+  let depth = 0;
+  let start = 0;
+  for (let i = 0; i < list.length; i++) {
+    const ch = list[i]!;
+    if (OPENERS.includes(ch)) {
+      depth++;
+    } else if (CLOSERS.includes(ch)) {
+      const arrow = ch === '>' && (list[i - 1] === '-' || list[i - 1] === '=');
+      if (!arrow && depth > 0) depth--;
+    } else if (ch === ',' && depth === 0) {
+      parts.push(list.slice(start, i));
+      start = i + 1;
+    }
+  }
+  parts.push(list.slice(start));
+  return parts.map((p) => p.replace(/\s+/g, ' ').trim()).filter(Boolean);
+}

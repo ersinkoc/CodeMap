@@ -23,7 +23,7 @@ import type {
 } from '../../types.js';
 import { stripComments } from '../../utils/comment-stripper.js';
 import { findBlockEnd, joinAllmanBraces } from '../../utils/brace-counter.js';
-import { truncateType, simplifyType } from '../../utils/type-truncator.js';
+import { truncateType, simplifyType, splitTopLevel } from '../../utils/type-truncator.js';
 import { estimateTokens, countLoc } from '../../token-estimator.js';
 
 // ─── Visibility Helpers ───────────────────────────────────────────
@@ -135,7 +135,7 @@ function parseCsharp(content: string, filePath: string): FileAnalysis {
       const bodyLines = lines.slice(i + 1, endLine);
       const baseStr = ifaceMatch[2];
       const extendsArr = baseStr
-        ? baseStr.split(',').map((s) => s.trim()).filter(Boolean)
+        ? splitTopLevel(baseStr)
         : undefined;
 
       const vis = extractVisibility(trimmed);
@@ -214,7 +214,7 @@ function parseCsharp(content: string, filePath: string): FileAnalysis {
 
       const implementsStr = structMatch[2];
       const implementsList = implementsStr
-        ? implementsStr.split(',').map((s) => s.trim()).filter(Boolean)
+        ? splitTopLevel(implementsStr)
         : undefined;
 
       structs.push({
@@ -260,7 +260,7 @@ function parseCsharp(content: string, filePath: string): FileAnalysis {
       let implementsArr: string[] | undefined;
 
       if (baseStr) {
-        const bases = baseStr.split(',').map((s) => s.trim()).filter(Boolean);
+        const bases = splitTopLevel(baseStr);
         // Convention: interfaces start with 'I' followed by uppercase letter
         const ifaces: string[] = [];
         for (const b of bases) {

@@ -24,7 +24,7 @@ import type {
 } from '../../types.js';
 import { stripComments } from '../../utils/comment-stripper.js';
 import { findBlockEnd, joinAllmanBraces } from '../../utils/brace-counter.js';
-import { truncateType, simplifyType } from '../../utils/type-truncator.js';
+import { truncateType, simplifyType, splitTopLevel } from '../../utils/type-truncator.js';
 import { estimateTokens, countLoc } from '../../token-estimator.js';
 
 // ─── Visibility Helpers ───────────────────────────────────────────
@@ -602,7 +602,7 @@ function parseDart(content: string, filePath: string): FileAnalysis {
       const name = mixinMatch[1]!;
       const onStr = mixinMatch[2];
       const superTraits = onStr
-        ? onStr.split(',').map((s) => s.trim()).filter(Boolean)
+        ? splitTopLevel(onStr)
         : undefined;
       const endLine = findBlockEnd(lines, i);
       const bodyLines = lines.slice(i + 1, endLine);
@@ -642,7 +642,7 @@ function parseDart(content: string, filePath: string): FileAnalysis {
 
     // ─── Classes (abstract, sealed, base, final, interface) ─
     const classMatch = trimmed.match(
-      /^(abstract\s+|sealed\s+)?(base\s+|final\s+|interface\s+)?class\s+(\w+)(?:<(?:[^<>]|<(?:[^<>]|<(?:[^<>]|<[^<>]*>)*>)*>)*>)?(?:\s+extends\s+([\w<>.]+))?(?:\s+with\s+(.+?))?(?:\s+implements\s+(.+?))?\s*\{/,
+      /^(abstract\s+|sealed\s+)?(base\s+|final\s+|interface\s+)?class\s+(\w+)(?:<(?:[^<>]|<(?:[^<>]|<(?:[^<>]|<[^<>]*>)*>)*>)*>)?(?:\s+extends\s+([\w.]+(?:\s*<(?:[^<>]|<(?:[^<>]|<(?:[^<>]|<[^<>]*>)*>)*>)*>)?))?(?:\s+with\s+(.+?))?(?:\s+implements\s+(.+?))?\s*\{/,
     );
     if (classMatch) {
       const isAbstract = !!classMatch[1]?.includes('abstract');
@@ -652,10 +652,10 @@ function parseDart(content: string, filePath: string): FileAnalysis {
       const implementsStr = classMatch[6];
 
       const withArr = withStr
-        ? withStr.split(',').map((s) => s.trim()).filter(Boolean)
+        ? splitTopLevel(withStr)
         : [];
       const implementsArr = implementsStr
-        ? implementsStr.split(',').map((s) => s.trim()).filter(Boolean)
+        ? splitTopLevel(implementsStr)
         : [];
       const allImplements = [...withArr, ...implementsArr];
 

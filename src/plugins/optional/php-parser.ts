@@ -22,7 +22,7 @@ import type {
 } from '../../types.js';
 import { stripComments } from '../../utils/comment-stripper.js';
 import { findBlockEnd, joinAllmanBraces } from '../../utils/brace-counter.js';
-import { truncateType, simplifyType } from '../../utils/type-truncator.js';
+import { truncateType, simplifyType, splitTopLevel } from '../../utils/type-truncator.js';
 import { estimateTokens, countLoc } from '../../token-estimator.js';
 
 // ─── Main Parser ──────────────────────────────────────────────────
@@ -117,7 +117,7 @@ function parsePhp(content: string, filePath: string): FileAnalysis {
       const methods = extractPhpInterfaceMethods(bodyLines);
       const extendsStr = ifaceMatch[2];
       const extendsArr = extendsStr
-        ? extendsStr.split(',').map((s) => s.trim()).filter(Boolean)
+        ? splitTopLevel(extendsStr)
         : undefined;
 
       // PHP interfaces are always exported (public)
@@ -172,7 +172,7 @@ function parsePhp(content: string, filePath: string): FileAnalysis {
 
       const implementsStr = classMatch[5];
       const implementsArr = implementsStr
-        ? implementsStr.split(',').map((s) => s.trim()).filter(Boolean)
+        ? splitTopLevel(implementsStr)
         : undefined;
 
       const methods = extractPhpClassMethods(bodyLines);

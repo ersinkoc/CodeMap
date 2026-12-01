@@ -119,7 +119,7 @@ describe('TypeScript parser — real-world syntax', () => {
     );
     expect(fnNames(r)).toEqual(['map']);
     expect(r.interfaces.map((i) => i.name)).toEqual(['Box']);
-    expect(r.interfaces[0]!.generics).toEqual(['T extends Array<Map<string', 'T>>']);
+    expect(r.interfaces[0]!.generics).toEqual(['T extends Array<Map<string, T>>']);
     expect(r.types.map((t) => t.name)).toEqual(['Fn']);
   });
 

@@ -23,7 +23,7 @@ import type {
 } from '../../types.js';
 import { stripComments } from '../../utils/comment-stripper.js';
 import { findBlockEnd, joinAllmanBraces } from '../../utils/brace-counter.js';
-import { truncateType, simplifyType } from '../../utils/type-truncator.js';
+import { truncateType, simplifyType, splitTopLevel } from '../../utils/type-truncator.js';
 import { estimateTokens, countLoc } from '../../token-estimator.js';
 
 // ─── Visibility Helpers ───────────────────────────────────────────
@@ -441,7 +441,7 @@ function parseSwift(content: string, filePath: string): FileAnalysis {
       const name = protocolMatch[2]!;
       const extendsStr = protocolMatch[3];
       const extendsArr = extendsStr
-        ? extendsStr.split(',').map((s) => s.trim()).filter(Boolean)
+        ? splitTopLevel(extendsStr)
         : undefined;
 
       const endLine = findBlockEnd(lines, i);
@@ -472,7 +472,7 @@ function parseSwift(content: string, filePath: string): FileAnalysis {
       const name = extensionMatch[2]!;
       const conformsStr = extensionMatch[3];
       const conformsArr = conformsStr
-        ? conformsStr.split(',').map((s) => s.trim()).filter(Boolean)
+        ? splitTopLevel(conformsStr)
         : undefined;
 
       const endLine = findBlockEnd(lines, i);
@@ -506,7 +506,7 @@ function parseSwift(content: string, filePath: string): FileAnalysis {
       let implementsArr: string[] | undefined;
 
       if (rawTypesStr) {
-        const parts = rawTypesStr.split(',').map((s) => s.trim()).filter(Boolean);
+        const parts = splitTopLevel(rawTypesStr);
         // First element could be a raw type (String, Int, etc.) or protocol
         for (const p of parts) {
           const lc = p.toLowerCase();
@@ -555,7 +555,7 @@ function parseSwift(content: string, filePath: string): FileAnalysis {
       const name = structMatch[2]!;
       const conformsStr = structMatch[3];
       const conformsArr = conformsStr
-        ? conformsStr.split(',').map((s) => s.trim()).filter(Boolean)
+        ? splitTopLevel(conformsStr)
         : undefined;
 
       const endLine = findBlockEnd(lines, i);
@@ -590,7 +590,7 @@ function parseSwift(content: string, filePath: string): FileAnalysis {
       let implementsArr: string[] | undefined;
 
       if (superStr) {
-        const parts = superStr.split(',').map((s) => s.trim()).filter(Boolean);
+        const parts = splitTopLevel(superStr);
         // First part is typically the superclass, rest are protocols
         if (parts.length > 0) {
           extendsName = parts[0];

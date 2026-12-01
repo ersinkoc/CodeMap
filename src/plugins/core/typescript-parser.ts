@@ -26,7 +26,7 @@ import type {
 } from '../../types.js';
 import { stripComments } from '../../utils/comment-stripper.js';
 import { findBlockEnd, joinAllmanBraces } from '../../utils/brace-counter.js';
-import { truncateType, simplifyType } from '../../utils/type-truncator.js';
+import { truncateType, simplifyType, splitTopLevel } from '../../utils/type-truncator.js';
 import { estimateTokens, countLoc } from '../../token-estimator.js';
 
 /**
@@ -233,7 +233,7 @@ function parseTypeScript(content: string, filePath: string): FileAnalysis {
       const body = lines.slice(i + 1, endLine).join('\n');
       const extendsStr = ifaceMatch[5];
       const extendsArr = extendsStr
-        ? extendsStr.split(',').map((s) => s.trim()).filter(Boolean)
+        ? splitTopLevel(extendsStr)
         : undefined;
       const generics = ifaceMatch[3]
         ? extractGenerics(ifaceMatch[3])
@@ -290,7 +290,7 @@ function parseTypeScript(content: string, filePath: string): FileAnalysis {
 
       const implementsStr = classMatch[7];
       const implementsArr = implementsStr
-        ? implementsStr.split(',').map((s) => s.trim()).filter(Boolean)
+        ? splitTopLevel(implementsStr)
         : undefined;
 
       // Check for decorators on previous lines
@@ -830,10 +830,7 @@ function extractInterfaceMethods(body: string): FunctionInfo[] {
 
 function extractGenerics(str: string): string[] {
   const inner = str.replace(/^</, '').replace(/>$/, '');
-  return inner
-    .split(',')
-    .map((g) => g.trim())
-    .filter(Boolean);
+  return splitTopLevel(inner);
 }
 
 // ─── Plugin Factory ──────────────────────────────────────────────

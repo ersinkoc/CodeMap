@@ -179,6 +179,43 @@ const CONTINUES_NEXT = /(?:[,([<:]|->|\b(?:extends|implements|permits|throws|whe
 const CONTINUES_PREVIOUS =
   /^(?:[,)\]>:]|->|(?:extends|implements|permits|throws|rethrows|where)\b|with\s+\w)/;
 
+/**
+ * A continuation line that makes a K&R header (`{` on its last line) a
+ * declaration header worth joining: `extends B`, `implements C {`, `: Base,`.
+ */
+const HERITAGE_LINE = /^(?:(?:extends|implements|permits|throws|rethrows|where)\b|with\s+\w|:(?!:))/;
+
+/**
+ * Whether joined K&R header lines form one complete header: brackets balanced
+ * and exactly one more `{` than `}` (its body), so the tail of a parameter
+ * list (`  'a': b,` / `}: Props) {`) is never taken for a header.
+ */
+function isWholeHeader(text: string): boolean {
+  let braces = 0;
+  for (const ch of text) {
+    if (ch === '{') braces++;
+    else if (ch === '}') braces--;
+  }
+  return unclosed(text) === 0 && braces === 1;
+}
+
+/** First line of a type declaration whose heritage may follow on later lines. */
+const TYPE_DECLARATION =
+  /\b(?:class|interface|struct|record|enum|object|protocol|extension|trait|impl|mixin)\b/;
+
+/**
+ * Whether K&R lines `start..i` are one declaration header to join: a type
+ * declaration continued by `extends` / `implements` / `: Base` lines, or
+ * any header continued by `throws` / `where`. Object literals with quoted
+ * keys (`  'a': b,` once strings are blanked) never qualify.
+ */
+function isKrHeader(parts: readonly string[]): boolean {
+  const rest = parts.slice(1);
+  const heritage = TYPE_DECLARATION.test(parts[0]!) && rest.some((l) => HERITAGE_LINE.test(l));
+  const clause = rest.some((l) => /^(?:throws|rethrows|where)\b/.test(l));
+  return (heritage || clause) && isWholeHeader(parts.join(' '));
+}
+
 /** Rust `impl<T> Trait` + `for Type` on the next line. */
 const RUST_IMPL = /^(?:pub(?:\([^)]*\))?\s+)?(?:unsafe\s+)?impl\b/;
 
@@ -269,6 +306,18 @@ export function joinAllmanBraces(lines: readonly string[]): string[] {
   for (let i = 0; i < out.length; i++) {
     const trimmed = out[i]!.trim();
     if (!trimmed) continue;
+    if (!trimmed.startsWith('{') && /\{\s*\}?$/.test(trimmed)) {
+      // K&R header spanning several lines: `class A` / `extends B` / `implements C {`
+      const start = headerStart(out, i);
+      const parts = out.slice(start, i + 1).map((l) => l.trim()).filter(Boolean);
+      if (start < i && isKrHeader(parts)) {
+        const indent = /^\s*/.exec(out[start]!)![0];
+        out[start] = `${indent}${joinHeader(parts)}`;
+        for (let j = start + 1; j <= i; j++) out[j] = '';
+        prev = start;
+        continue;
+      }
+    }
     if (trimmed.startsWith('{') && prev >= 0) {
       const header = out[prev]!.trimEnd();
       const last = header[header.length - 1]!;

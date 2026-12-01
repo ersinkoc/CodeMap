@@ -1,5 +1,17 @@
 # Changelog
 
+## [0.3.4] - 2026-12-01
+
+### Fixed
+
+- **Generic arguments in heritage lists.** `extends` / `implements` / base-type lists and type parameter lists were split at every comma, so `implements Map<String, Integer>` became `Map<String` + `Integer>` and `T = Record<string, unknown>` became two generics. In C#, Kotlin, Swift and Python this also showed the wrong base class (e.g. `Repo ← B>` for Kotlin `Base<A, B>()`). Lists are now split at top-level commas only, in TypeScript, Java, C#, Kotlin, Swift, Dart, Python and PHP.
+- **Dart classes extending a generic type with a space** (`class Repo extends Base<A, B>`) were missing from the map; they are now detected. Java `extends Base<? super T>` is accepted too.
+- **K&R headers spanning several lines.** A class whose `extends` / `implements` / `: Base` clauses continue on later lines with `{` at the end of the last one (`public class Shop` / `extends Base` / `implements Runnable {`) was dropped from the map in Java, C#, TypeScript and the other brace languages; such headers (and method headers continued by `throws` / `where`) are now joined like the Allman form handled in 0.3.2.
+
+### Changed
+
+- The incremental cache format version was bumped, so the first `--incremental` run after upgrading re-parses every file once.
+
 ## [0.3.3] - 2026-12-01
 
 ### Fixed
