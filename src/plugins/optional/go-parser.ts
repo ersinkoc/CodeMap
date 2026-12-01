@@ -214,9 +214,9 @@ const GO_STDLIB_ROOTS = new Set([
  * Standard library (`fmt`, `net/http`) and module paths with a domain
  * (`github.com/x/y`) are external; other dot-less paths belong to a local module.
  */
-function goImportKind(from: string): 'internal' | 'external' {
+function isExternalGoImport(from: string): boolean {
   const root = from.split('/')[0]!;
-  return root.includes('.') || GO_STDLIB_ROOTS.has(root) ? 'external' : 'internal';
+  return root.includes('.') || GO_STDLIB_ROOTS.has(root);
 }
 
 /**
@@ -265,7 +265,7 @@ function parseGo(content: string, filePath: string): FileAnalysis {
       imports.push({
         from,
         names: [name],
-        kind: goImportKind(from),
+        kind: isExternalGoImport(from) ? 'external' : 'internal',
       });
       continue;
     }
@@ -288,7 +288,7 @@ function parseGo(content: string, filePath: string): FileAnalysis {
           imports.push({
             from,
             names: [aliasedMatch[1]!],
-            kind: goImportKind(from),
+            kind: isExternalGoImport(from) ? 'external' : 'internal',
           });
         } else if (plainMatch) {
           const from = plainMatch[1]!;
@@ -297,7 +297,7 @@ function parseGo(content: string, filePath: string): FileAnalysis {
           imports.push({
             from,
             names: [name],
-            kind: goImportKind(from),
+            kind: isExternalGoImport(from) ? 'external' : 'internal',
           });
         }
 
