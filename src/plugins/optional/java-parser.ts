@@ -119,8 +119,7 @@ function parseJava(content: string, filePath: string): FileAnalysis {
     );
     if (enumMatch) {
       const endLine = findBlockEnd(lines, i);
-      const body = lines.slice(i + 1, endLine).join('\n');
-      const members = extractEnumMembers(body);
+      const members = extractEnumMembers(lines.slice(i, endLine + 1).join('\n'));
       const vis = parseVisibility(enumMatch[1]?.trim() as string | undefined);
 
       enums.push({
@@ -276,33 +275,42 @@ function parseJava(content: string, filePath: string): FileAnalysis {
 
 // ─── Helper Functions ─────────────────────────────────────────────
 
-function extractEnumMembers(body: string): string[] {
+/**
+ * Enum constants from the declaration text (`enum E { A, B(1), C { ... }; ... }`):
+ * everything inside the braces up to the first top-level `;`, split on
+ * top-level commas. Constants may share a line.
+ */
+function extractEnumMembers(decl: string): string[] {
+  const open = decl.indexOf('{');
+  if (open < 0) return [];
+
   const members: string[] = [];
+  let depth = 0;
+  let current = '';
+  const flush = (): void => {
+    const constant = current
+      .trim()
+      .replace(/^(?:@[\w.]+(?:\s*\([^)]*\))?\s*)+/, '')
+      .match(/^([A-Za-z_$][\w$]*)/);
+    if (constant) members.push(constant[1]!);
+    current = '';
+  };
 
-  for (const line of body.split('\n')) {
-    const trimmed = line.trim();
-    if (!trimmed || trimmed === '}') continue;
-
-    // Stop at the first method or field declaration (enum body after constants)
-    if (trimmed.match(/^(public|protected|private|static|final|@|\w+\s+\w+\s*\()/)) {
-      // Check if it's still an enum constant (could start with uppercase)
-      if (!trimmed.match(/^[A-Z_][A-Z_0-9]*\s*[({,;]/)) {
-        break;
-      }
+  for (let i = open + 1; i < decl.length; i++) {
+    const ch = decl[i]!;
+    if (ch === '(' || ch === '{' || ch === '[') depth++;
+    else if (ch === ')' || ch === ']') depth--;
+    else if (ch === '}') {
+      if (depth === 0) break; // end of the enum body
+      depth--;
+    } else if (depth === 0 && (ch === ',' || ch === ';')) {
+      flush();
+      if (ch === ';') return members;
+      continue;
     }
-
-    // Enum constant: NAME, NAME(args), NAME { ... }
-    const memberMatch = trimmed.match(/^([A-Z_][A-Z_0-9]*)\b/);
-    if (memberMatch) {
-      members.push(memberMatch[1]!);
-    }
-
-    // If line contains a semicolon after enum constants, stop
-    if (trimmed.endsWith(';') && memberMatch) {
-      break;
-    }
+    if (depth === 0) current += ch;
   }
-
+  flush();
   return members;
 }
 

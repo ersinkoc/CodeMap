@@ -172,21 +172,87 @@ export function isClosingBraceLine(line: string): boolean {
 /** Previous-line endings after which a `{` line opens a bare block, not a declaration body. */
 const NO_JOIN_ENDINGS = new Set([';', '{', '}', ',']);
 
+/** A header line ending like this continues on the next line (`class A :`, `f(a,`). */
+const CONTINUES_NEXT = /(?:[,([<:]|->|\b(?:extends|implements|permits|throws|where|with))$/;
+
+/** A header line starting like this continues the previous line (`extends B`, `) : Base()`). */
+const CONTINUES_PREVIOUS =
+  /^(?:[,)\]>:]|->|(?:extends|implements|permits|throws|rethrows|where)\b|with\s+\w)/;
+
+/** Rust `impl<T> Trait` + `for Type` on the next line. */
+const RUST_IMPL = /^(?:pub(?:\([^)]*\))?\s+)?(?:unsafe\s+)?impl\b/;
+
+/** How many lines a declaration header may span. */
+const MAX_HEADER_LINES = 30;
+
+/** Net count of closing minus opening parentheses/brackets. */
+function unclosed(line: string): number {
+  let n = 0;
+  for (const ch of line) {
+    if (ch === '(' || ch === '[') n--;
+    else if (ch === ')' || ch === ']') n++;
+  }
+  return n;
+}
+
+/**
+ * Find the first line of a declaration header that ends on line `end`
+ * (`public class A` / `extends B` / `implements C`, or a parameter list split
+ * over several lines). Only lines that syntactically continue each other are
+ * included, so a previous statement is never pulled in, and never a line
+ * whose `(` / `[` stays unclosed (`forwardRef(` around a function).
+ */
+function headerStart(lines: readonly string[], end: number): number {
+  let start = end;
+  let open = unclosed(lines[end]!);
+  for (let i = end - 1; i >= 0 && end - i < MAX_HEADER_LINES; i--) {
+    const prev = lines[i]!.trim();
+    if (!prev) continue;
+    if (/[;{}]$/.test(prev)) break;
+    const first = lines[start]!.trim();
+    const continues =
+      open > 0 ||
+      CONTINUES_PREVIOUS.test(first) ||
+      CONTINUES_NEXT.test(prev) ||
+      (/^for\b/.test(first) && RUST_IMPL.test(prev));
+    if (!continues || open + unclosed(prev) < 0) break;
+    start = i;
+    open += unclosed(prev);
+  }
+  return start;
+}
+
+/** Join header lines into one (`f(` + `a: T,` + `)` → `f(a: T)`). */
+function joinHeader(parts: readonly string[]): string {
+  let out = '';
+  for (const part of parts) {
+    if (!out) out = part;
+    else if (/^[)\]>]/.test(part)) out = out.replace(/,$/, '') + part;
+    else if (/^,/.test(part) || /[([<]$/.test(out)) out += part;
+    else out += ` ${part}`;
+  }
+  return out;
+}
+
 /**
  * Move opening braces written on their own line (Allman style) up onto the
- * declaration header they belong to:
+ * declaration header they belong to, joining a header that spans several
+ * lines into its first line:
  *
  * ```
- * public class A        →   public class A {
+ * public class A        →   public class A extends B implements C {
+ *     extends B         →
+ *     implements C      →
  * {                     →
  * ```
  *
  * Line-oriented parsers match declarations such as `class A {` on one line;
  * this lets them treat both brace styles alike. The line count is preserved
- * (the brace line becomes empty), so line numbers, block ends and `loc`
+ * (the joined lines become empty), so line numbers, block ends and `loc`
  * values are unchanged. Lines are expected to be comment/string-stripped.
  * A `{` following a line that ends with `;`, `{`, `}` or `,` is left alone
- * (bare blocks, initializers, list elements).
+ * (bare blocks, initializers, list elements), except after a Rust/Kotlin/Swift
+ * `where` clause (`where T: Clone,`).
  *
  * @param lines - Comment-stripped source lines
  * @returns New array with Allman braces joined onto their header lines
@@ -194,6 +260,7 @@ const NO_JOIN_ENDINGS = new Set([';', '{', '}', ',']);
  * @example
  * ```typescript
  * joinAllmanBraces(['class A', '{', '}']); // ['class A {', '', '}']
+ * joinAllmanBraces(['class A', '  extends B', '{', '}']); // ['class A extends B {', '', '', '}']
  * ```
  */
 export function joinAllmanBraces(lines: readonly string[]): string[] {
@@ -204,9 +271,21 @@ export function joinAllmanBraces(lines: readonly string[]): string[] {
     if (!trimmed) continue;
     if (trimmed.startsWith('{') && prev >= 0) {
       const header = out[prev]!.trimEnd();
-      if (!NO_JOIN_ENDINGS.has(header[header.length - 1]!)) {
-        out[prev] = `${header} ${trimmed}`;
-        out[i] = '';
+      const last = header[header.length - 1]!;
+      let start = -1;
+      if (!NO_JOIN_ENDINGS.has(last)) {
+        // A `{` inside an open `(` (a destructured parameter) is not a body:
+        // only the line before it is joined, as before multi-line support
+        start = unclosed(header) < 0 ? prev : headerStart(out, prev);
+      } else if (last === ',') {
+        start = headerStart(out, prev); // joined only after a `where` clause
+      }
+      const parts =
+        start >= 0 ? out.slice(start, prev + 1).map((l) => l.trim()).filter(Boolean) : [];
+      if (start >= 0 && (last !== ',' || parts.some((l) => /^where\b/.test(l)))) {
+        const indent = /^\s*/.exec(out[start]!)![0];
+        out[start] = `${indent}${joinHeader(parts)} ${trimmed}`;
+        for (let j = start + 1; j <= i; j++) out[j] = '';
         continue;
       }
     }

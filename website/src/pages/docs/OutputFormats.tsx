@@ -1,7 +1,7 @@
 import { Link } from 'react-router-dom'
 import { CodeBlock } from '../../components/CodeBlock'
 
-// All outputs below are real output of `codemap` 0.3.1 for the sample project
+// All outputs below are real output of `codemap` 0.3.2 for the sample project
 // used on the Examples page (only trimmed where noted).
 
 const compactOutput = `# CODEMAP — ./src

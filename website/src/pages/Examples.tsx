@@ -16,7 +16,7 @@ interface Example {
   steps: ExampleStep[]
 }
 
-// Every command and output below was produced by running @oxog/codemap 0.3.1
+// Every command and output below was produced by running @oxog/codemap 0.3.2
 // on the sample project shown in the first example. Outputs are copied
 // verbatim unless a label says they were shortened.
 const examples: Example[] = [
@@ -429,7 +429,7 @@ export function Examples() {
       >
         <h1 className="text-4xl font-bold text-white mb-4">Examples</h1>
         <p className="text-lg text-slate-300 mb-8">
-          Real runs of CodeMap 0.3.1 on a small sample project — the commands and their actual output.
+          Real runs of CodeMap 0.3.2 on a small sample project — the commands and their actual output.
         </p>
 
         <div className="grid grid-cols-1 lg:grid-cols-4 gap-8">

@@ -155,7 +155,7 @@ export function Languages() {
     <div className="max-w-4xl mx-auto px-4 sm:px-6 lg:px-8 py-12">
       <h1 className="text-4xl font-bold text-white mb-4">Supported Languages</h1>
       <p className="text-lg text-slate-300 mb-8">
-        CodeMap 0.3.1 has parsers for 11 languages. The language is chosen by file extension; files with any other
+        CodeMap 0.3.2 has parsers for 11 languages. The language is chosen by file extension; files with any other
         extension are not scanned unless a{' '}
         <Link to="/docs/api" className="text-sky-400 hover:text-sky-300">custom parser</Link> is registered for it.
         Parsers for languages that occur in the scanned tree are loaded automatically.
@@ -200,7 +200,10 @@ export function Languages() {
         </p>
         <p className="text-slate-300">
           In the brace-based languages both brace styles work: an opening brace on the declaration's line and one on
-          the next line (Allman style, the usual layout for C# and PHP/PSR-12; supported since 0.3.1).
+          the next line (Allman style, the usual layout for C# and PHP/PSR-12; supported since 0.3.1). Since 0.3.2 this
+          includes headers that span several lines before the brace, such as{' '}
+          <code className="text-sky-400">class A</code> / <code className="text-sky-400">extends B</code> /{' '}
+          <code className="text-sky-400">implements C</code> or a parameter list with one parameter per line.
         </p>
       </section>
 

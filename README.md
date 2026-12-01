@@ -4,6 +4,8 @@ AST-based codebase structure extractor for token-efficient LLM navigation.
 
 Scans your codebase and produces a compact structural map — function signatures, class hierarchies, type definitions, dependency graphs — that fits into an LLM's context window at **10-25x fewer tokens** than reading raw source files.
 
+**v0.3.2** also handles declaration headers that span several lines before an Allman brace (`class A` / `extends B` / `implements C` / `{`, multi-line parameter lists) and lists every Java enum constant written on one line.
+
 **v0.3.1** parses Allman-style braces (`{` on the next line, as in C# and PHP/PSR-12), runs custom parsers for new file extensions, writes `--format=compact,llms-txt` to two separate files and reads `watch.polling` / `watch.interval` from the config.
 
 **v0.3.0** made the documented features real: incremental re-parsing, monorepo workspaces, config files and watch-mode map writing now work, and the parsers handle generic classes, nested generics, `export default`, regex literals and multi-line strings found in real code. See the [CHANGELOG](./CHANGELOG.md).

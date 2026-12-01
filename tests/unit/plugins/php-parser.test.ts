@@ -379,6 +379,16 @@ interface Factory {
     expect(iface.methods[0].static).toBe(true);
   });
 
+  it('should handle a return type on the next line with the brace after it', () => {
+    const code = `<?php
+function compute(int $x)
+    : string {
+    return (string)$x;
+}`;
+    const result = parser.parse(code, 'compute.php');
+    expect(result.functions.map((f: any) => [f.name, f.returnType])).toEqual([['compute', 'string']]);
+  });
+
   it('should handle function with return type on next line', () => {
     const code = `<?php
 function compute(int $x)

@@ -30,7 +30,7 @@ export function APIReference() {
     <div className="max-w-4xl mx-auto px-4 sm:px-6 lg:px-8 py-12">
       <h1 className="text-4xl font-bold text-white mb-4">API Reference</h1>
       <p className="text-lg text-slate-300 mb-8">
-        Everything exported by <code className="text-sky-400">@oxog/codemap</code> 0.3.1. The package ships ESM and
+        Everything exported by <code className="text-sky-400">@oxog/codemap</code> 0.3.2. The package ships ESM and
         CommonJS builds with type definitions and needs Node.js 22 or later. Unlike the CLI, the API returns results
         in memory and does not write map files.
       </p>

@@ -1,5 +1,16 @@
 # Changelog
 
+## [0.3.2] - 2026-12-01
+
+### Fixed
+
+- **Multi-line declaration headers before an Allman brace.** 0.3.1 only handled a header on one line followed by `{` on the next. A header spread over several lines and then a `{` on its own line was still missed: Java/TypeScript/PHP/Dart `class A` + `extends B` + `implements C`, C#/Swift `class A :` + base types, a Kotlin primary constructor over several lines, Rust `impl<T> Trait` + `for Type`, and functions or methods whose parameter list, return type, `throws` or `where` clause spans several lines (e.g. Prettier's layout for long TypeScript class headers). Such classes were dropped from the map or their methods were lost; they are now detected like single-line headers, with the same line numbers and `loc` values.
+- **Java enum constants on one line.** `enum Color { RED, GREEN, BLUE }` produced no constants and `SMALL, MEDIUM, LARGE;` only the first one. All constants are now listed, including ones with arguments (`LOW(1), MID(2)`), class bodies or annotations, and lower-case names.
+
+### Changed
+
+- The incremental cache format version was bumped, so the first `--incremental` run after upgrading re-parses every file once (cached 0.3.1 results came from the older parsers).
+
 ## [0.3.1] - 2026-12-01
 
 ### Fixed
