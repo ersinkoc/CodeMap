@@ -1,5 +1,15 @@
 # Changelog
 
+## [Unreleased]
+
+### Added
+
+- `typesVersions` for TypeScript projects using `moduleResolution: "node"` (node10), which ignores `exports`: `@oxog/codemap/plugins` now resolves to its type declarations there.
+
+### Changed
+
+- Tooling: adopted oxog-standard (ESLint 10 with typescript-eslint type-checked rules, TypeScript 5.9, publint and Are The Types Wrong in `test:package`, managed CI and tag-triggered publish workflows). `engines.node` stays `>=22` (documented in `oxog.enginesReason`); CI tests Node 22 to 26. The built JavaScript is unchanged; the type declarations now carry the package's `@packageDocumentation` comment.
+
 ## [0.3.5] - 2026-12-01
 
 ### Fixed

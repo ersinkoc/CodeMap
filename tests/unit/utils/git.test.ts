@@ -12,6 +12,7 @@ import {
   installPreCommitHook,
   uninstallPreCommitHook,
 } from '../../../src/utils/git.js';
+import * as nodeChildProcess from 'node:child_process';
 
 describe('git utils', () => {
   describe('hashContent', () => {
@@ -120,7 +121,7 @@ describe('git utils', () => {
     });
 
     it('should detect changed files in a real git repo', () => {
-      const { execFileSync } = require('node:child_process');
+      const { execFileSync } = nodeChildProcess;
       const tempDir = mkdtempSync(join(tmpdir(), 'codemap-test-changed-real-'));
       try {
         execFileSync('git', ['init'], { cwd: tempDir, stdio: 'pipe' });

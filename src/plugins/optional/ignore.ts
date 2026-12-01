@@ -19,6 +19,7 @@ export function createIgnorePlugin(): CodemapPlugin {
     install() {
       // Ignore patterns are handled by the scanner
     },
+    // eslint-disable-next-line @typescript-eslint/require-await -- plugin hooks keep returning a Promise
     async onInit(context: CodemapContext) {
       // Read .codemapignore and merge with config ignore patterns
       const ignorePatterns = readIgnoreFile(context.config.root);

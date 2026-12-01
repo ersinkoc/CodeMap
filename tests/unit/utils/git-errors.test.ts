@@ -2,14 +2,16 @@ import { describe, it, expect, vi, afterEach } from 'vitest';
 import { mkdtempSync, mkdirSync, rmSync } from 'node:fs';
 import { tmpdir } from 'node:os';
 import { join } from 'node:path';
+import type * as NodeFs from 'node:fs';
+import type * as NodeChildProcess from 'node:child_process';
 
 // Store original implementations
-const actualFs = await vi.importActual<typeof import('node:fs')>('node:fs');
-const actualChildProcess = await vi.importActual<typeof import('node:child_process')>('node:child_process');
+const actualFs = await vi.importActual<typeof NodeFs>('node:fs');
+const actualChildProcess = await vi.importActual<typeof NodeChildProcess>('node:child_process');
 
 // Mock child_process to control execFileSync
 vi.mock('node:child_process', async () => {
-  const actual = await vi.importActual<typeof import('node:child_process')>('node:child_process');
+  const actual = await vi.importActual<typeof NodeChildProcess>('node:child_process');
   return {
     ...actual,
     execFileSync: vi.fn((...args: any[]) => (actual.execFileSync as any)(...args)),
@@ -18,7 +20,7 @@ vi.mock('node:child_process', async () => {
 
 // Mock node:fs for chmodSync
 vi.mock('node:fs', async () => {
-  const actual = await vi.importActual<typeof import('node:fs')>('node:fs');
+  const actual = await vi.importActual<typeof NodeFs>('node:fs');
   return {
     ...actual,
     chmodSync: vi.fn((...args: any[]) => (actual.chmodSync as any)(...args)),

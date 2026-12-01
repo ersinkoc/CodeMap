@@ -29,6 +29,7 @@
 
 import { resolve } from 'node:path';
 import type {
+  CodemapContext,
   CodemapPlugin,
   ScanOptions,
   ScanResult,
@@ -70,7 +71,7 @@ export function codemap(): CodemapBuilder {
  * @param config - Plugin configuration
  * @returns Plugin instance ready for registration
  */
-export function createPlugin<T = import('./types.js').CodemapContext>(
+export function createPlugin<T = CodemapContext>(
   config: CodemapPlugin<T>,
 ): CodemapPlugin<T> {
   return config;

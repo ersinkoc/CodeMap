@@ -458,8 +458,8 @@ function extractTraitMethods(bodyLines: readonly string[]): FunctionInfo[] {
     if (fnMatch) {
       const endLine = trimmed.includes(';')
         ? i
-        : findBlockEnd(bodyLines as string[], i);
-      const fullSig = collectRustSignature(bodyLines as string[], i);
+        : findBlockEnd(bodyLines, i);
+      const fullSig = collectRustSignature(bodyLines, i);
       const params = parseRustParams(fullSig);
       const returnType = extractRustReturnType(fullSig);
 
@@ -491,8 +491,8 @@ function extractImplMethods(bodyLines: readonly string[], _typeName: string): Fu
       /^(pub(?:\(crate\))?\s+)?(const\s+)?(async\s+)?(unsafe\s+)?fn\s+(\w+)(?:<(?:[^<>]|<(?:[^<>]|<(?:[^<>]|<[^<>]*>)*>)*>)*>)?\s*\(/,
     );
     if (fnMatch) {
-      const endLine = findBlockEnd(bodyLines as string[], i);
-      const fullSig = collectRustSignature(bodyLines as string[], i);
+      const endLine = findBlockEnd(bodyLines, i);
+      const fullSig = collectRustSignature(bodyLines, i);
       const params = parseRustParams(fullSig);
       const returnType = extractRustReturnType(fullSig);
       const isPub = !!fnMatch[1];

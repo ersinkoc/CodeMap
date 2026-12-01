@@ -138,7 +138,7 @@ function extractSwiftMethods(bodyLines: readonly string[]): FunctionInfo[] {
       const vis = parseVisibility(initMatch[1]);
       const paramsStr = initMatch[2] ?? '';
       const hasBody = trimmed.includes('{');
-      const endLine = hasBody ? findBlockEnd(bodyLines as string[], i) : i;
+      const endLine = hasBody ? findBlockEnd(bodyLines, i) : i;
 
       const decorators =
         pendingAnnotations.length > 0 ? [...pendingAnnotations] : undefined;
@@ -160,7 +160,7 @@ function extractSwiftMethods(bodyLines: readonly string[]): FunctionInfo[] {
 
     const deinitMatch = trimmed.match(/^deinit\s*\{/);
     if (deinitMatch) {
-      const endLine = findBlockEnd(bodyLines as string[], i);
+      const endLine = findBlockEnd(bodyLines, i);
 
       const decorators =
         pendingAnnotations.length > 0 ? [...pendingAnnotations] : undefined;
@@ -194,7 +194,7 @@ function extractSwiftMethods(bodyLines: readonly string[]): FunctionInfo[] {
       const paramsStr = funcMatch[4] ?? '';
       const rest = funcMatch[5] ?? '';
       const hasBody = trimmed.includes('{');
-      const endLine = hasBody ? findBlockEnd(bodyLines as string[], i) : i;
+      const endLine = hasBody ? findBlockEnd(bodyLines, i) : i;
 
       const decorators =
         pendingAnnotations.length > 0 ? [...pendingAnnotations] : undefined;

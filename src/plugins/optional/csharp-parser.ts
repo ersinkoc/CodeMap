@@ -395,7 +395,7 @@ function extractCsharpFields(body: string): PropertyInfo[] {
       const type = fieldMatch[4]!.trim();
       if (!type || CONTROL_KEYWORDS.has(type)) continue;
 
-      const vis = parseVisibility(fieldMatch[1]?.trim() as string | undefined);
+      const vis = parseVisibility(fieldMatch[1]?.trim());
       const isReadonly = !!fieldMatch[3]?.includes('readonly') || !!fieldMatch[3]?.includes('const');
 
       props.push({
@@ -443,7 +443,7 @@ function extractCsharpAutoProperties(bodyLines: readonly string[]): PropertyInfo
         continue;
       }
 
-      const vis = parseVisibility(propMatch[1]?.trim() as string | undefined);
+      const vis = parseVisibility(propMatch[1]?.trim());
       // { get; set; } → not readonly, { get; init; } → readonly (init-only), { get; } → readonly
       const hasMutableSet = /\bset\s*[;}]/.test(trimmed) || /\bprivate\s+set\b/.test(trimmed);
       const isReadonly = !hasMutableSet;
@@ -469,7 +469,7 @@ function extractCsharpAutoProperties(bodyLines: readonly string[]): PropertyInfo
       const name = exprPropMatch[4]!;
 
       if (!CONTROL_KEYWORDS.has(type) && !CONTROL_KEYWORDS.has(name)) {
-        const vis = parseVisibility(exprPropMatch[1]?.trim() as string | undefined);
+        const vis = parseVisibility(exprPropMatch[1]?.trim());
         props.push({
           name,
           type: truncateType(simplifyType(type)),
@@ -562,7 +562,7 @@ function extractClassMethods(bodyLines: readonly string[]): FunctionInfo[] {
         continue;
       }
 
-      const endLine = findBlockEnd(bodyLines as string[], i);
+      const endLine = findBlockEnd(bodyLines, i);
       const fullSig = collectCsharpSignature(bodyLines, i);
       const params = parseCsharpParams(extractParamsFromSignature(fullSig));
       const vis = extractVisibility(trimmed);
@@ -599,7 +599,7 @@ function extractClassMethods(bodyLines: readonly string[]): FunctionInfo[] {
       const isModifiersOnly = !beforeName || /^(?:public|protected|private|internal|static)\s*$/.test(beforeName) || /^(?:(?:public|protected|private|internal|static)\s+)+$/.test(beforeName);
 
       if (isModifiersOnly) {
-        const endLine = findBlockEnd(bodyLines as string[], i);
+        const endLine = findBlockEnd(bodyLines, i);
         const fullSig = collectCsharpSignature(bodyLines, i);
         const params = parseCsharpParams(extractParamsFromSignature(fullSig));
         const vis = extractVisibility(trimmed);
@@ -686,7 +686,7 @@ function extractInterfaceMethods(bodyLines: readonly string[]): FunctionInfo[] {
       /^(?:static\s+)?(?:virtual\s+)?([\w.<>,[\]?]+)\s+(\w+)\s*\(/,
     );
     if (defaultMethodMatch && !CONTROL_KEYWORDS.has(defaultMethodMatch[2]!)) {
-      const endLine = findBlockEnd(bodyLines as string[], i);
+      const endLine = findBlockEnd(bodyLines, i);
       const fullSig = collectCsharpSignature(bodyLines, i);
       const params = parseCsharpParams(extractParamsFromSignature(fullSig));
       const decorators = pendingAttributes.length > 0 ? [...pendingAttributes] : undefined;

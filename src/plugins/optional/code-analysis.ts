@@ -78,7 +78,7 @@ function buildReverseDeps(
 
       const resolved = resolveImportPath(imp.from, file.path, allPaths);
       if (resolved && reverse[resolved]) {
-        reverse[resolved]!.push(file.path);
+        reverse[resolved].push(file.path);
       }
     }
   }
@@ -431,6 +431,7 @@ export function createCodeAnalysisPlugin(): CodemapPlugin {
     install() {
       // Analysis runs after scan
     },
+    // eslint-disable-next-line @typescript-eslint/require-await -- plugin hooks keep returning a Promise
     async onScanComplete(result: ScanResult) {
       const analysis = analyzeCode(result);
       (result as { analysis?: CodeAnalysis }).analysis = analysis;

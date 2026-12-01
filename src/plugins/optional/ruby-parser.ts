@@ -234,7 +234,7 @@ function parseRuby(content: string, filePath: string): FileAnalysis {
       // If inside a class, track as include; also add as import
       const currentClass = classStack.length > 0 ? classStack[classStack.length - 1] : undefined;
       if (currentClass) {
-        currentClass!.includes.push(modName);
+        currentClass.includes.push(modName);
       }
       imports.push({
         from: modName,
@@ -249,7 +249,7 @@ function parseRuby(content: string, filePath: string): FileAnalysis {
       const modName = extendMatch[1]!;
       const currentClass = classStack.length > 0 ? classStack[classStack.length - 1] : undefined;
       if (currentClass) {
-        currentClass!.includes.push(modName);
+        currentClass.includes.push(modName);
       }
       imports.push({
         from: modName,
@@ -263,7 +263,7 @@ function parseRuby(content: string, filePath: string): FileAnalysis {
     if (/^(private|protected|public)\s*$/.test(trimmed)) {
       const currentClass = classStack.length > 0 ? classStack[classStack.length - 1] : undefined;
       if (currentClass) {
-        currentClass!.visibility = trimmed as 'public' | 'protected' | 'private';
+        currentClass.visibility = trimmed as 'public' | 'protected' | 'private';
       }
       continue;
     }
@@ -324,10 +324,10 @@ function parseRuby(content: string, filePath: string): FileAnalysis {
           readonly: readonly || undefined,
         };
         if (currentClass) {
-          currentClass!.properties.push(prop);
+          currentClass.properties.push(prop);
           // The accessor methods Ruby generates, so the attributes appear in
           // the maps (which list methods, not properties).
-          const scope = currentClass!.visibility;
+          const scope = currentClass.visibility;
           const accessor = (methodName: string, params: ParamInfo[]): FunctionInfo => ({
             name: methodName,
             params,
@@ -336,9 +336,9 @@ function parseRuby(content: string, filePath: string): FileAnalysis {
             scope,
             loc: 1,
           });
-          if (kind !== 'writer') currentClass!.methods.push(accessor(name, []));
+          if (kind !== 'writer') currentClass.methods.push(accessor(name, []));
           if (kind !== 'reader') {
-            currentClass!.methods.push(accessor(`${name}=`, [{ name: 'value', type: 'unknown' }]));
+            currentClass.methods.push(accessor(`${name}=`, [{ name: 'value', type: 'unknown' }]));
           }
         }
       }
@@ -354,7 +354,7 @@ function parseRuby(content: string, filePath: string): FileAnalysis {
       const endLine = findRubyBlockEnd(lines, i);
 
       const currentClass = classStack.length > 0 ? classStack[classStack.length - 1] : undefined;
-      const scope = currentClass ? currentClass!.visibility : 'public';
+      const scope = currentClass ? currentClass.visibility : 'public';
 
       const funcInfo: FunctionInfo = {
         name: isStatic ? `self.${name}` : name,
@@ -367,7 +367,7 @@ function parseRuby(content: string, filePath: string): FileAnalysis {
       };
 
       if (currentClass) {
-        currentClass!.methods.push(funcInfo);
+        currentClass.methods.push(funcInfo);
       } else {
         functions.push(funcInfo);
       }

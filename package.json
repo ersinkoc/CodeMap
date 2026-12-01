@@ -9,6 +9,13 @@
   "bin": {
     "codemap": "dist/cli.js"
   },
+  "typesVersions": {
+    "*": {
+      "plugins": [
+        "./dist/plugins/index.d.ts"
+      ]
+    }
+  },
   "exports": {
     ".": {
       "import": {
@@ -80,14 +87,20 @@
   "engines": {
     "node": ">=22"
   },
+  "oxog": {
+    "enginesReason": "The build targets ES2024 (Node 22+) and watch mode relies on recursive fs.watch on Linux; Node 18 and 20 are not supported or tested."
+  },
   "devDependencies": {
-    "@eslint/js": "^9.39.5",
+    "@arethetypeswrong/cli": "^0.18.5",
+    "@eslint/js": "^10.0.0",
     "@types/node": "^22.0.0",
     "@vitest/coverage-v8": "^4.1.12",
-    "eslint": "^9.0.0",
+    "eslint": "^10.0.0",
+    "globals": "^17.0.0",
     "prettier": "^3.0.0",
-    "tsup": "^8.0.0",
-    "typescript": "^5.7.0",
+    "publint": "^0.3.25",
+    "tsup": "^8.5.0",
+    "typescript": "^5.9.3",
     "typescript-eslint": "^8.74.0",
     "vitest": "^4.1.12"
   }

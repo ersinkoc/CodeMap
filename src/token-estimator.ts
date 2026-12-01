@@ -41,6 +41,7 @@ const CHARS_PER_TOKEN: Record<string, number> = {
  * console.log(tokens); // ~10
  * ```
  */
+// eslint-disable-next-line @typescript-eslint/no-redundant-type-constituents -- LanguageId documents the known ids
 export function estimateTokens(content: string, language?: LanguageId | string): number {
   if (!content) return 0;
 

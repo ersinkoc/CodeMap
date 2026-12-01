@@ -12,6 +12,8 @@ import { ConfigError } from '../../src/errors.js';
 import { mkdtempSync, writeFileSync, rmSync, mkdirSync } from 'node:fs';
 import { join } from 'node:path';
 import { tmpdir } from 'node:os';
+import * as nodeFs from 'node:fs';
+import * as nodePath from 'node:path';
 
 describe('defineConfig', () => {
   it('should pass through valid config', () => {
@@ -124,7 +126,7 @@ describe('loadConfig', () => {
 
   it('should resolve root to absolute path', () => {
     const config = loadConfig(tempDir);
-    const { isAbsolute } = require('node:path') as typeof import('node:path');
+    const { isAbsolute } = nodePath;
     expect(isAbsolute(config.root)).toBe(true);
   });
 
@@ -180,7 +182,7 @@ describe('loadConfig', () => {
 
   it('should handle codemap.config.js that cannot be read', () => {
     // Create a directory named codemap.config.js so readFileSync throws
-    const { mkdirSync } = require('node:fs') as typeof import('node:fs');
+    const { mkdirSync } = nodeFs;
     mkdirSync(join(tempDir, 'codemap.config.js'));
     const config = loadConfig(tempDir);
     expect(config.format).toBe('compact');
@@ -188,7 +190,7 @@ describe('loadConfig', () => {
 
   it('should resolve output to absolute path', () => {
     const config = loadConfig(tempDir);
-    const { isAbsolute } = require('node:path') as typeof import('node:path');
+    const { isAbsolute } = nodePath;
     expect(isAbsolute(config.output)).toBe(true);
   });
 });

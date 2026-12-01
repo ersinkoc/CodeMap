@@ -219,6 +219,7 @@ export function createMonorepoPlugin(): CodemapPlugin {
     install() {
       // Workspace detection runs after the scan
     },
+    // eslint-disable-next-line @typescript-eslint/require-await -- plugin hooks keep returning a Promise
     async onScanComplete(result: ScanResult) {
       const workspaces = detectWorkspaces(result.root);
       if (workspaces.length > 0) {

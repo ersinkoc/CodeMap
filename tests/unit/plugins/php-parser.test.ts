@@ -19,7 +19,7 @@ describe('PHP Parser Plugin', () => {
   };
 
   const plugin = createPhpParserPlugin();
-  plugin.install(mockKernel as any);
+  plugin.install(mockKernel);
 
   it('should register parser with language "php"', () => {
     expect(parser.name).toBe('php');

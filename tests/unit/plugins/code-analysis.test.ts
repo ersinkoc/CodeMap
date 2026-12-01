@@ -1,6 +1,9 @@
 import { describe, it, expect } from 'vitest';
 import { analyzeCode, createCodeAnalysisPlugin } from '../../../src/plugins/optional/code-analysis.js';
 import type { ScanResult, FileAnalysis, CodemapKernel, CodeAnalysis } from '../../../src/types.js';
+import * as nodeFs from 'node:fs';
+import * as nodeOs from 'node:os';
+import * as nodePath from 'node:path';
 
 function makeFile(path: string, overrides: Partial<FileAnalysis> = {}): FileAnalysis {
   return {
@@ -506,9 +509,9 @@ describe('Code Analysis Plugin', () => {
   });
 
   describe('detectEntryPoints - package.json fields', () => {
-    const fs = require('node:fs');
-    const path = require('node:path');
-    const os = require('node:os');
+    const fs = nodeFs;
+    const path = nodePath;
+    const os = nodeOs;
 
     function withTempPkg(pkg: Record<string, unknown>, filePaths: string[], fn: (tmpDir: string) => void): void {
       const tmpDir = fs.mkdtempSync(path.join(os.tmpdir(), 'codemap-test-'));

@@ -8,6 +8,9 @@ import type {
   FileAnalysis,
 } from '../../src/types.js';
 import { PluginError } from '../../src/errors.js';
+import * as nodeFs from 'node:fs';
+import * as nodeOs from 'node:os';
+import * as nodePath from 'node:path';
 
 function makeConfig(overrides?: Partial<CodemapConfig>): CodemapConfig {
   return {
@@ -281,7 +284,10 @@ describe('kernel.use error handling', () => {
   it('should throw PluginError when install throws non-Error', () => {
     const kernel = createKernel(makeConfig());
     const plugin = makePlugin('bad-install-str', {
-      install: () => { throw 'string error'; },
+      install: () => {
+        // eslint-disable-next-line @typescript-eslint/only-throw-error -- a non-Error throwable is the case under test
+        throw 'string error';
+      },
     });
     expect(() => kernel.use(plugin)).toThrow(PluginError);
     expect(kernel.listPlugins()).toHaveLength(0);
@@ -291,7 +297,10 @@ describe('kernel.use error handling', () => {
     const kernel = createKernel(makeConfig());
     const onError = vi.fn();
     const plugin = makePlugin('bad-install-non-err', {
-      install: () => { throw 42; },
+      install: () => {
+        // eslint-disable-next-line @typescript-eslint/only-throw-error -- a non-Error throwable is the case under test
+        throw 42;
+      },
       onError,
     });
     expect(() => kernel.use(plugin)).toThrow(PluginError);
@@ -302,7 +311,7 @@ describe('kernel.use error handling', () => {
 
 describe('kernel.scan', () => {
   it('should scan files using registered parsers and formatters', async () => {
-    const fixtureDir = require('node:path').join(__dirname, '..', 'fixtures', 'typescript-project', 'src');
+    const fixtureDir = nodePath.join(__dirname, '..', 'fixtures', 'typescript-project', 'src');
     const kernel = createKernel(makeConfig({ root: fixtureDir, format: 'compact' }));
 
     // Register a real-ish parser
@@ -347,7 +356,7 @@ describe('kernel.scan', () => {
   });
 
   it('should build dependency graph from internal imports', async () => {
-    const fixtureDir = require('node:path').join(__dirname, '..', 'fixtures', 'typescript-project', 'src');
+    const fixtureDir = nodePath.join(__dirname, '..', 'fixtures', 'typescript-project', 'src');
     const kernel = createKernel(makeConfig({ root: fixtureDir }));
 
     const parser: LanguageParser = {
@@ -383,7 +392,7 @@ describe('kernel.scan', () => {
   });
 
   it('should collect external deps and deduplicate names', async () => {
-    const fixtureDir = require('node:path').join(__dirname, '..', 'fixtures', 'typescript-project', 'src');
+    const fixtureDir = nodePath.join(__dirname, '..', 'fixtures', 'typescript-project', 'src');
     const kernel = createKernel(makeConfig({ root: fixtureDir }));
 
     let callCount = 0;
@@ -427,7 +436,7 @@ describe('kernel.scan', () => {
   });
 
   it('should handle parser errors gracefully (error boundary)', async () => {
-    const fixtureDir = require('node:path').join(__dirname, '..', 'fixtures', 'typescript-project', 'src');
+    const fixtureDir = nodePath.join(__dirname, '..', 'fixtures', 'typescript-project', 'src');
     const kernel = createKernel(makeConfig({ root: fixtureDir }));
 
     const errorListener = vi.fn();
@@ -450,18 +459,18 @@ describe('kernel.scan', () => {
   });
 
   it('should throw ScanError when no scannable files found', async () => {
-    const emptyDir = require('node:path').join(require('node:os').tmpdir(), 'codemap-empty-' + Date.now());
-    require('node:fs').mkdirSync(emptyDir, { recursive: true });
+    const emptyDir = nodePath.join(nodeOs.tmpdir(), 'codemap-empty-' + Date.now());
+    nodeFs.mkdirSync(emptyDir, { recursive: true });
     const kernel = createKernel(makeConfig({ root: emptyDir }));
 
     const { ScanError } = await import('../../src/errors.js');
     await expect(kernel.scan()).rejects.toThrow(ScanError);
 
-    require('node:fs').rmSync(emptyDir, { recursive: true, force: true });
+    nodeFs.rmSync(emptyDir, { recursive: true, force: true });
   });
 
   it('should call plugin onInit and onScanComplete lifecycle hooks', async () => {
-    const fixtureDir = require('node:path').join(__dirname, '..', 'fixtures', 'typescript-project', 'src');
+    const fixtureDir = nodePath.join(__dirname, '..', 'fixtures', 'typescript-project', 'src');
     const kernel = createKernel(makeConfig({ root: fixtureDir }));
 
     const onInit = vi.fn();
@@ -507,7 +516,7 @@ describe('kernel.scan', () => {
   });
 
   it('should skip files without a matching parser', async () => {
-    const fixtureDir = require('node:path').join(__dirname, '..', 'fixtures', 'mixed-project', 'src');
+    const fixtureDir = nodePath.join(__dirname, '..', 'fixtures', 'mixed-project', 'src');
     const kernel = createKernel(makeConfig({ root: fixtureDir }));
 
     // Only register typescript parser, not go or python
@@ -537,7 +546,7 @@ describe('kernel.scan', () => {
   });
 
   it('should emit scan:start and scan:complete events', async () => {
-    const fixtureDir = require('node:path').join(__dirname, '..', 'fixtures', 'typescript-project', 'src');
+    const fixtureDir = nodePath.join(__dirname, '..', 'fixtures', 'typescript-project', 'src');
     const kernel = createKernel(makeConfig({ root: fixtureDir }));
 
     const startListener = vi.fn();
@@ -572,7 +581,7 @@ describe('kernel.scan', () => {
   });
 
   it('should handle scan with format as array', async () => {
-    const fixtureDir = require('node:path').join(__dirname, '..', 'fixtures', 'typescript-project', 'src');
+    const fixtureDir = nodePath.join(__dirname, '..', 'fixtures', 'typescript-project', 'src');
     const kernel = createKernel(makeConfig({ root: fixtureDir, format: ['compact', 'json'] as any }));
 
     const parser: LanguageParser = {
@@ -607,7 +616,7 @@ describe('kernel.scan', () => {
   });
 
   it('should produce result with no output when formatter is not registered', async () => {
-    const fixtureDir = require('node:path').join(__dirname, '..', 'fixtures', 'typescript-project', 'src');
+    const fixtureDir = nodePath.join(__dirname, '..', 'fixtures', 'typescript-project', 'src');
     const kernel = createKernel(makeConfig({ root: fixtureDir }));
 
     const parser: LanguageParser = {
@@ -635,7 +644,7 @@ describe('kernel.scan', () => {
   });
 
   it('should handle config.ignore as extra ignore patterns', async () => {
-    const fixtureDir = require('node:path').join(__dirname, '..', 'fixtures', 'typescript-project', 'src');
+    const fixtureDir = nodePath.join(__dirname, '..', 'fixtures', 'typescript-project', 'src');
     const kernel = createKernel(makeConfig({
       root: fixtureDir,
       ignore: ['**/*.tsx'],
@@ -667,7 +676,7 @@ describe('kernel.scan', () => {
   });
 
   it('should append to existing dependency graph entries for same file', async () => {
-    const fixtureDir = require('node:path').join(__dirname, '..', 'fixtures', 'typescript-project', 'src');
+    const fixtureDir = nodePath.join(__dirname, '..', 'fixtures', 'typescript-project', 'src');
     const kernel = createKernel(makeConfig({ root: fixtureDir }));
 
     const parser: LanguageParser = {
@@ -705,7 +714,7 @@ describe('kernel.scan', () => {
   });
 
   it('should track language breakdown in stats', async () => {
-    const fixtureDir = require('node:path').join(__dirname, '..', 'fixtures', 'typescript-project', 'src');
+    const fixtureDir = nodePath.join(__dirname, '..', 'fixtures', 'typescript-project', 'src');
     const kernel = createKernel(makeConfig({ root: fixtureDir }));
 
     const parser: LanguageParser = {
@@ -733,8 +742,8 @@ describe('kernel.scan', () => {
   });
 
   it('should fall back to compact format when format array is empty', async () => {
-    const fixtureDir = require('node:path').join(__dirname, '..', 'fixtures', 'typescript-project', 'src');
-    const kernel = createKernel(makeConfig({ root: fixtureDir, format: [] as any }));
+    const fixtureDir = nodePath.join(__dirname, '..', 'fixtures', 'typescript-project', 'src');
+    const kernel = createKernel(makeConfig({ root: fixtureDir, format: [] }));
 
     const parser: LanguageParser = {
       name: 'typescript',
@@ -769,7 +778,7 @@ describe('kernel.scan', () => {
   });
 
   it('should emit scan:file for each file being processed', async () => {
-    const fixtureDir = require('node:path').join(__dirname, '..', 'fixtures', 'typescript-project', 'src');
+    const fixtureDir = nodePath.join(__dirname, '..', 'fixtures', 'typescript-project', 'src');
     const kernel = createKernel(makeConfig({ root: fixtureDir }));
 
     const fileListener = vi.fn();
@@ -802,7 +811,7 @@ describe('kernel.scan', () => {
 
 describe('setupKernel', () => {
   it('should return a Kernel instance', () => {
-    const fixtureDir = require('node:path').join(__dirname, '..', 'fixtures', 'typescript-project', 'src');
+    const fixtureDir = nodePath.join(__dirname, '..', 'fixtures', 'typescript-project', 'src');
     const config = makeConfig({ root: fixtureDir });
     const kernel = setupKernel(config);
 
@@ -810,7 +819,7 @@ describe('setupKernel', () => {
   });
 
   it('should register core plugins (typescript-parser, compact-formatter)', () => {
-    const fixtureDir = require('node:path').join(__dirname, '..', 'fixtures', 'typescript-project', 'src');
+    const fixtureDir = nodePath.join(__dirname, '..', 'fixtures', 'typescript-project', 'src');
     const config = makeConfig({ root: fixtureDir });
     const kernel = setupKernel(config);
 
@@ -820,7 +829,7 @@ describe('setupKernel', () => {
   });
 
   it('should register feature plugins (ignore, code-analysis)', () => {
-    const fixtureDir = require('node:path').join(__dirname, '..', 'fixtures', 'typescript-project', 'src');
+    const fixtureDir = nodePath.join(__dirname, '..', 'fixtures', 'typescript-project', 'src');
     const config = makeConfig({ root: fixtureDir });
     const kernel = setupKernel(config);
 
@@ -830,7 +839,7 @@ describe('setupKernel', () => {
   });
 
   it('should accept and register extra custom plugins', () => {
-    const fixtureDir = require('node:path').join(__dirname, '..', 'fixtures', 'typescript-project', 'src');
+    const fixtureDir = nodePath.join(__dirname, '..', 'fixtures', 'typescript-project', 'src');
     const config = makeConfig({ root: fixtureDir });
     const customPlugin = makePlugin('my-custom-plugin');
 
@@ -842,7 +851,7 @@ describe('setupKernel', () => {
   });
 
   it('should not register duplicate extra plugins', () => {
-    const fixtureDir = require('node:path').join(__dirname, '..', 'fixtures', 'typescript-project', 'src');
+    const fixtureDir = nodePath.join(__dirname, '..', 'fixtures', 'typescript-project', 'src');
     const config = makeConfig({ root: fixtureDir });
     // ignore plugin is already registered by getFeaturePlugins
     const duplicatePlugin = makePlugin('ignore');
@@ -857,7 +866,7 @@ describe('setupKernel', () => {
   });
 
   it('should register formatter plugins based on config.format', () => {
-    const fixtureDir = require('node:path').join(__dirname, '..', 'fixtures', 'typescript-project', 'src');
+    const fixtureDir = nodePath.join(__dirname, '..', 'fixtures', 'typescript-project', 'src');
     const config = makeConfig({ root: fixtureDir, format: ['compact', 'markdown'] as any });
     const kernel = setupKernel(config);
 
@@ -866,7 +875,7 @@ describe('setupKernel', () => {
   });
 
   it('should auto-detect language plugins based on file extensions', () => {
-    const fixtureDir = require('node:path').join(__dirname, '..', 'fixtures', 'mixed-project', 'src');
+    const fixtureDir = nodePath.join(__dirname, '..', 'fixtures', 'mixed-project', 'src');
     const config = makeConfig({ root: fixtureDir });
     const kernel = setupKernel(config);
 

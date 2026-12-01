@@ -120,7 +120,7 @@ function parseJava(content: string, filePath: string): FileAnalysis {
     if (enumMatch) {
       const endLine = findBlockEnd(lines, i);
       const members = extractEnumMembers(lines.slice(i, endLine + 1).join('\n'));
-      const vis = parseVisibility(enumMatch[1]?.trim() as string | undefined);
+      const vis = parseVisibility(enumMatch[1]?.trim());
 
       enums.push({
         name: enumMatch[3]!,
@@ -144,7 +144,7 @@ function parseJava(content: string, filePath: string): FileAnalysis {
       const extendsArr = extendsStr
         ? splitTopLevel(extendsStr)
         : undefined;
-      const vis = parseVisibility(ifaceMatch[1]?.trim() as string | undefined);
+      const vis = parseVisibility(ifaceMatch[1]?.trim());
       pendingAnnotations = [];
 
       // Capture permits clause into implements-like relationship
@@ -182,7 +182,7 @@ function parseJava(content: string, filePath: string): FileAnalysis {
     if (recordMatch) {
       const endLine = findBlockEnd(lines, i);
       const bodyLines = lines.slice(i + 1, endLine);
-      const vis = parseVisibility(recordMatch[1]?.trim() as string | undefined);
+      const vis = parseVisibility(recordMatch[1]?.trim());
       const decorators = pendingAnnotations.length > 0 ? [...pendingAnnotations] : undefined;
       pendingAnnotations = [];
 
@@ -215,7 +215,7 @@ function parseJava(content: string, filePath: string): FileAnalysis {
       const endLine = findBlockEnd(lines, i);
       const bodyLines = lines.slice(i + 1, endLine);
       const classBody = bodyLines.join('\n');
-      const vis = parseVisibility(classMatch[1]?.trim() as string | undefined);
+      const vis = parseVisibility(classMatch[1]?.trim());
 
       const implementsStr = classMatch[8];
       const implementsArr = implementsStr
@@ -383,7 +383,7 @@ function extractJavaFields(body: string): PropertyInfo[] {
       // Skip if 'type' looks like a keyword or is empty
       if (!type || CONTROL_KEYWORDS.has(type)) continue;
 
-      const vis = parseVisibility(fieldMatch[1]?.trim() as string | undefined);
+      const vis = parseVisibility(fieldMatch[1]?.trim());
       props.push({
         name: fieldMatch[5]!,
         type: truncateType(simplifyType(type)),
@@ -431,10 +431,10 @@ function extractClassMethods(bodyLines: readonly string[]): FunctionInfo[] {
         continue;
       }
 
-      const endLine = findBlockEnd(bodyLines as string[], i);
+      const endLine = findBlockEnd(bodyLines, i);
       const fullSig = collectJavaSignature(bodyLines, i);
       const params = parseJavaParams(extractParamsFromSignature(fullSig));
-      const vis = parseVisibility(methodMatch[1]?.trim() as string | undefined);
+      const vis = parseVisibility(methodMatch[1]?.trim());
       const isAbstract = !!methodMatch[3];
 
       const decorators = pendingAnnotations.length > 0 ? [...pendingAnnotations] : undefined;
@@ -462,10 +462,10 @@ function extractClassMethods(bodyLines: readonly string[]): FunctionInfo[] {
       /^(public\s+|protected\s+|private\s+)?([A-Z]\w*)\s*\(/,
     );
     if (ctorMatch && !CONTROL_KEYWORDS.has(ctorMatch[2]!)) {
-      const endLine = findBlockEnd(bodyLines as string[], i);
+      const endLine = findBlockEnd(bodyLines, i);
       const fullSig = collectJavaSignature(bodyLines, i);
       const params = parseJavaParams(extractParamsFromSignature(fullSig));
-      const vis = parseVisibility(ctorMatch[1]?.trim() as string | undefined);
+      const vis = parseVisibility(ctorMatch[1]?.trim());
 
       const decorators = pendingAnnotations.length > 0 ? [...pendingAnnotations] : undefined;
       pendingAnnotations = [];
@@ -524,7 +524,7 @@ function extractInterfaceMethods(bodyLines: readonly string[]): FunctionInfo[] {
       const isDefault = !!methodMatch[1];
       let loc = 1;
       if (isDefault || !!methodMatch[2]) {
-        const endLine = findBlockEnd(bodyLines as string[], i);
+        const endLine = findBlockEnd(bodyLines, i);
         loc = endLine - i + 1;
         i = endLine;
       }

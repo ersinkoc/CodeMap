@@ -403,7 +403,7 @@ function parseGo(content: string, filePath: string): FileAnalysis {
       if (!methodsByReceiver[receiverType]) {
         methodsByReceiver[receiverType] = [];
       }
-      methodsByReceiver[receiverType]!.push(funcInfo);
+      methodsByReceiver[receiverType].push(funcInfo);
       i = endLine;
       continue;
     }

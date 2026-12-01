@@ -2,9 +2,10 @@ import { describe, it, expect, vi } from 'vitest';
 import { createFileWatcher } from '../../src/watcher.js';
 import type { CodemapConfig } from '../../src/types.js';
 import type { Kernel } from '../../src/kernel.js';
+import type * as NodeFs from 'node:fs';
 
 vi.mock('node:fs', async () => {
-  const actual = await vi.importActual<typeof import('node:fs')>('node:fs');
+  const actual = await vi.importActual<typeof NodeFs>('node:fs');
   return {
     ...actual,
     watch: vi.fn(() => ({

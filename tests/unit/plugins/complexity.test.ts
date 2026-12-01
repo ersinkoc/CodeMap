@@ -1,13 +1,14 @@
 import { describe, it, expect, vi, afterEach } from 'vitest';
 import { calculateComplexity } from '../../../src/plugins/optional/complexity.js';
 import type { ScanResult, FileAnalysis } from '../../../src/types.js';
+import type * as NodeFs from 'node:fs';
 
 // Store actual fs for cleanup
-const actualFs = await vi.importActual<typeof import('node:fs')>('node:fs');
+const actualFs = await vi.importActual<typeof NodeFs>('node:fs');
 
 // Mock node:fs so that complexity plugin's readFileSync can be controlled
 vi.mock('node:fs', async () => {
-  const actual = await vi.importActual<typeof import('node:fs')>('node:fs');
+  const actual = await vi.importActual<typeof NodeFs>('node:fs');
   return {
     ...actual,
     readFileSync: vi.fn((...args: any[]) => (actual.readFileSync as any)(...args)),

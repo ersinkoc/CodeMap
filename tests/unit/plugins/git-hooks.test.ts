@@ -7,6 +7,7 @@ import {
   installHook,
   uninstallHook,
 } from '../../../src/plugins/optional/git-hooks.js';
+import * as nodeChildProcess from 'node:child_process';
 
 describe('Git Hooks Plugin', () => {
   it('should have correct name', () => {
@@ -69,7 +70,7 @@ describe('Git Hooks Plugin', () => {
     });
 
     it('should install hook in a real git repo', () => {
-      const { execFileSync } = require('node:child_process');
+      const { execFileSync } = nodeChildProcess;
       tempDir = mkdtempSync(join(tmpdir(), 'codemap-test-githook-real-'));
       try {
         execFileSync('git', ['init'], { cwd: tempDir, stdio: 'pipe' });

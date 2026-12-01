@@ -1,13 +1,14 @@
 import { describe, it, expect, vi, afterEach } from 'vitest';
 import os from 'node:os';
 import path from 'node:path';
+import type * as NodeFs from 'node:fs';
 
 // Store original implementations
-const actualFs = await vi.importActual<typeof import('node:fs')>('node:fs');
+const actualFs = await vi.importActual<typeof NodeFs>('node:fs');
 
 // Mock node:fs to intercept readdirSync
 vi.mock('node:fs', async () => {
-  const actual = await vi.importActual<typeof import('node:fs')>('node:fs');
+  const actual = await vi.importActual<typeof NodeFs>('node:fs');
   return {
     ...actual,
     readdirSync: vi.fn((...args: any[]) => (actual.readdirSync as any)(...args)),

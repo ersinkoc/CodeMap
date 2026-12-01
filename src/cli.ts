@@ -13,7 +13,7 @@ import { CodemapError } from './errors.js';
 import { installHook, uninstallHook } from './plugins/optional/git-hooks.js';
 import { injectIntoClaudeMd } from './plugins/optional/claude-md.js';
 import { createFileWatcher } from './watcher.js';
-import type { CodemapConfig, ScanResult } from './types.js';
+import type { CodemapConfig, FormatType, ScanResult } from './types.js';
 
 /** CLI argument parsing result */
 interface CliArgs {
@@ -185,7 +185,7 @@ function writeOutputs(kernel: Kernel, config: CodemapConfig, result: ScanResult)
     mkdirSync(outputDir, { recursive: true });
   }
 
-  const formats = Array.isArray(config.format) ? config.format : [config.format];
+  const formats = (Array.isArray(config.format) ? config.format : [config.format]) as readonly FormatType[];
   for (const fmt of formats) {
     const formatter = kernel.getFormatter(fmt);
     if (formatter) {

@@ -80,6 +80,7 @@ export function createComplexityPlugin(): CodemapPlugin {
     install() {
       // No kernel registration needed
     },
+    // eslint-disable-next-line @typescript-eslint/require-await -- plugin hooks keep returning a Promise
     async onScanComplete(result: ScanResult) {
       // Add complexity scores by reading actual source files
       for (const file of result.files) {

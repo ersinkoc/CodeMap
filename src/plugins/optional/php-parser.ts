@@ -265,8 +265,8 @@ function extractPhpClassMethods(bodyLines: readonly string[]): FunctionInfo[] {
       const isAbstract = !!methodMatch[3];
       const endLine = isAbstract && trimmed.includes(';')
         ? i
-        : findBlockEnd(bodyLines as string[], i);
-      const fullSig = collectPhpSignature(bodyLines as string[], i);
+        : findBlockEnd(bodyLines, i);
+      const fullSig = collectPhpSignature(bodyLines, i);
       const params = parsePhpParams(fullSig);
       const returnType = extractPhpReturnType(fullSig);
       const visibility = (methodMatch[1] ?? 'public') as 'public' | 'protected' | 'private';
@@ -300,7 +300,7 @@ function extractPhpInterfaceMethods(bodyLines: readonly string[]): FunctionInfo[
       /^(public\s+)?(static\s+)?function\s+(\w+)\s*\(/,
     );
     if (methodMatch) {
-      const fullSig = collectPhpSignature(bodyLines as string[], i);
+      const fullSig = collectPhpSignature(bodyLines, i);
       const params = parsePhpParams(fullSig);
       const returnType = extractPhpReturnType(fullSig);
 
@@ -369,7 +369,7 @@ function extractPromotedProperties(bodyLines: readonly string[]): PropertyInfo[]
   if (ctorStart === -1) return props;
 
   // Collect the full constructor signature
-  const sig = collectPhpSignature(bodyLines as string[], ctorStart);
+  const sig = collectPhpSignature(bodyLines, ctorStart);
 
   // Extract the parameter list from the signature
   const parenMatch = sig.match(/\(([^)]*)\)/);

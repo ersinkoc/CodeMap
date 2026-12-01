@@ -6,9 +6,10 @@ import { describe, it, expect, vi, afterEach } from 'vitest';
 import { mkdtempSync, writeFileSync, rmSync } from 'node:fs';
 import { tmpdir } from 'node:os';
 import { join } from 'node:path';
+import type * as ScannerModule from '../../src/scanner.js';
 
 vi.mock('../../src/scanner.js', async () => {
-  const actual = await vi.importActual<typeof import('../../src/scanner.js')>('../../src/scanner.js');
+  const actual = await vi.importActual<typeof ScannerModule>('../../src/scanner.js');
   return {
     ...actual,
     readSourceFile: (absolutePath: string) =>

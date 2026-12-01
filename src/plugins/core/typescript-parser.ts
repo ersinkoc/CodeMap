@@ -856,10 +856,10 @@ function extractClassMethods(bodyLines: readonly string[]): FunctionInfo[] {
     const methodMatch = trimmed.match(METHOD_RE);
     if (methodMatch && methodMatch[4] !== 'if' && methodMatch[4] !== 'for' && methodMatch[4] !== 'while') {
       const endLine = functionBodyEnd(bodyLines, i);
-      const fullSig = collectSignature(bodyLines as string[], i);
+      const fullSig = collectSignature(bodyLines, i);
       const params = parseParams(fullSig);
       const returnType = extractReturnType(fullSig);
-      const decorators = collectDecorators(bodyLines as string[], i);
+      const decorators = collectDecorators(bodyLines, i);
 
       methods.push({
         name: methodMatch[4]!,

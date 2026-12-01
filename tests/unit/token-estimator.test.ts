@@ -32,7 +32,7 @@ describe('estimateTokens', () => {
 
   it('should fall back to default ratio for unknown language', () => {
     const code = 'some code content here that is long enough to produce a non-zero result';
-    const unknownTokens = estimateTokens(code, 'brainfuck' as any);
+    const unknownTokens = estimateTokens(code, 'brainfuck');
     const defaultTokens = estimateTokens(code);
     // Both should use the default ratio (3.5)
     expect(unknownTokens).toBe(defaultTokens);

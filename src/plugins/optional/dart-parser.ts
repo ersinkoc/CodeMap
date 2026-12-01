@@ -185,7 +185,7 @@ function extractClassMembers(
       const name = factoryMatch[2]
         ? `${factoryMatch[1]!}.${factoryMatch[2]}`
         : factoryMatch[1]!;
-      const endLine = trimmed.includes(';') ? i : findBlockEnd(bodyLines as string[], i);
+      const endLine = trimmed.includes(';') ? i : findBlockEnd(bodyLines, i);
       const fullSig = collectDartSignature(bodyLines, i);
       const params = parseDartParams(extractParenContent(fullSig));
       const decorators = pendingDecorators.length > 0 ? [...pendingDecorators] : undefined;
@@ -211,7 +211,7 @@ function extractClassMembers(
     );
     if (namedCtorMatch) {
       const name = `${className}.${namedCtorMatch[1]!}`;
-      const endLine = trimmed.includes(';') ? i : findBlockEnd(bodyLines as string[], i);
+      const endLine = trimmed.includes(';') ? i : findBlockEnd(bodyLines, i);
       const fullSig = collectDartSignature(bodyLines, i);
       const params = parseDartParams(extractParenContent(fullSig));
       const decorators = pendingDecorators.length > 0 ? [...pendingDecorators] : undefined;
@@ -236,7 +236,7 @@ function extractClassMembers(
       new RegExp(`^${className}\\s*\\(`),
     );
     if (ctorMatch) {
-      const endLine = trimmed.includes(';') ? i : findBlockEnd(bodyLines as string[], i);
+      const endLine = trimmed.includes(';') ? i : findBlockEnd(bodyLines, i);
       const fullSig = collectDartSignature(bodyLines, i);
       const params = parseDartParams(extractParenContent(fullSig));
       const decorators = pendingDecorators.length > 0 ? [...pendingDecorators] : undefined;
@@ -262,7 +262,7 @@ function extractClassMembers(
     );
     if (getterMatch) {
       const name = getterMatch[2]!;
-      const endLine = trimmed.includes(';') ? i : findBlockEnd(bodyLines as string[], i);
+      const endLine = trimmed.includes(';') ? i : findBlockEnd(bodyLines, i);
       pendingDecorators = [];
 
       properties.push({
@@ -283,7 +283,7 @@ function extractClassMembers(
     );
     if (setterMatch) {
       const name = setterMatch[2]!;
-      const endLine = trimmed.includes(';') ? i : findBlockEnd(bodyLines as string[], i);
+      const endLine = trimmed.includes(';') ? i : findBlockEnd(bodyLines, i);
       pendingDecorators = [];
 
       // Only add if not already added by a getter
@@ -316,7 +316,7 @@ function extractClassMembers(
         continue;
       }
 
-      const endLine = trimmed.includes(';') ? i : findBlockEnd(bodyLines as string[], i);
+      const endLine = trimmed.includes(';') ? i : findBlockEnd(bodyLines, i);
       const fullSig = collectDartSignature(bodyLines, i);
       const params = parseDartParams(extractParenContent(fullSig));
       const returnType = extractDartReturnType(trimmed, isStatic);

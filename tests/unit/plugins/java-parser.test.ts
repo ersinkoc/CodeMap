@@ -19,7 +19,7 @@ describe('Java Parser Plugin', () => {
   };
 
   const plugin = createJavaParserPlugin();
-  plugin.install(mockKernel as any);
+  plugin.install(mockKernel);
 
   it('should register parser with language "java"', () => {
     expect(parser.name).toBe('java');

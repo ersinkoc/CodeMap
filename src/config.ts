@@ -124,7 +124,7 @@ export function scanOptionsToConfig(
  */
 function validateConfig(config: Partial<CodemapConfig>): void {
   if (config.format !== undefined) {
-    const formats = Array.isArray(config.format) ? config.format : [config.format];
+    const formats = (Array.isArray(config.format) ? config.format : [config.format]) as readonly FormatType[];
     if (formats.length === 0) {
       throw new ConfigError('At least one output format is required', {
         validFormats: [...VALID_FORMATS],
@@ -166,7 +166,7 @@ function loadRcConfig(cwd: string): Partial<CodemapConfig> {
     if (!parsed || typeof parsed !== 'object' || Array.isArray(parsed)) {
       throw new Error('expected a JSON object');
     }
-    return parsed as Partial<CodemapConfig>;
+    return parsed;
   } catch (err) {
     // A broken config file must not be silently replaced by defaults.
     throw new ConfigError(
@@ -188,7 +188,7 @@ function loadPackageJsonConfig(cwd: string): Partial<CodemapConfig> {
     const pkg = JSON.parse(content) as Record<string, unknown>;
     const codemapConfig = pkg['codemap'];
     if (codemapConfig && typeof codemapConfig === 'object') {
-      return codemapConfig as Partial<CodemapConfig>;
+      return codemapConfig;
     }
     return {};
   } catch {

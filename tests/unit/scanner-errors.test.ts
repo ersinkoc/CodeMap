@@ -2,13 +2,14 @@ import { describe, it, expect, vi, afterEach } from 'vitest';
 import { join } from 'node:path';
 import { mkdtempSync, writeFileSync, rmSync, symlinkSync, mkdirSync } from 'node:fs';
 import { tmpdir } from 'node:os';
+import type * as NodeFs from 'node:fs';
 
 // Store original implementations
-const actualFs = await vi.importActual<typeof import('node:fs')>('node:fs');
+const actualFs = await vi.importActual<typeof NodeFs>('node:fs');
 
 // Mock node:fs to intercept readFileSync and statSync
 vi.mock('node:fs', async () => {
-  const actual = await vi.importActual<typeof import('node:fs')>('node:fs');
+  const actual = await vi.importActual<typeof NodeFs>('node:fs');
   return {
     ...actual,
     readFileSync: vi.fn((...args: any[]) => (actual.readFileSync as any)(...args)),

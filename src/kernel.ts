@@ -14,6 +14,7 @@ import type {
   CodemapPlugin,
   EventListener,
   FileAnalysis,
+  FormatType,
   KernelEvent,
   LanguageParser,
   OutputFormatter,
@@ -380,7 +381,7 @@ export class Kernel implements CodemapKernel<CodemapContext> {
         nextCache[file.relativePath] = { hash, parser: parser.name, analysis };
       }
 
-      (context.files as FileAnalysis[]).push(analysis);
+      context.files.push(analysis);
 
       // Update stats
       const langCount = languageBreakdown[file.language];
@@ -445,9 +446,9 @@ export class Kernel implements CodemapKernel<CodemapContext> {
     }
 
     // Format output with the primary format
-    const formats = Array.isArray(config.format)
+    const formats = (Array.isArray(config.format)
       ? config.format
-      : [config.format];
+      : [config.format]) as readonly FormatType[];
     const primaryFormat = formats[0] ?? 'compact';
     const formatter = this.formatters.get(primaryFormat);
     if (formatter) {

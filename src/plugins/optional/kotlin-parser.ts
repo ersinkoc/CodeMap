@@ -138,7 +138,7 @@ function extractKotlinMethods(bodyLines: readonly string[]): FunctionInfo[] {
       const name = receiver ? `${receiver}.${methodMatch[6]!}` : methodMatch[6]!;
       const paramsStr = methodMatch[7] ?? '';
       const rest = methodMatch[8] ?? '';
-      const endLine = trimmed.includes('{') ? findBlockEnd(bodyLines as string[], i) : i;
+      const endLine = trimmed.includes('{') ? findBlockEnd(bodyLines, i) : i;
 
       const decorators =
         pendingAnnotations.length > 0 ? [...pendingAnnotations] : undefined;
@@ -224,7 +224,7 @@ function extractKotlinInterfaceMethods(bodyLines: readonly string[]): FunctionIn
       const paramsStr = methodMatch[7] ?? '';
       const rest = methodMatch[8] ?? '';
       const hasBody = trimmed.includes('{');
-      const endLine = hasBody ? findBlockEnd(bodyLines as string[], i) : i;
+      const endLine = hasBody ? findBlockEnd(bodyLines, i) : i;
 
       const decorators =
         pendingAnnotations.length > 0 ? [...pendingAnnotations] : undefined;

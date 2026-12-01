@@ -19,7 +19,7 @@ describe('C# Parser Plugin', () => {
   };
 
   const plugin = createCsharpParserPlugin();
-  plugin.install(mockKernel as any);
+  plugin.install(mockKernel);
 
   it('should register parser with language "csharp"', () => {
     expect(parser.name).toBe('csharp');

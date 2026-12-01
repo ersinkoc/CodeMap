@@ -5,6 +5,7 @@ import { join } from 'node:path';
 import { createFileWatcher, DEFAULT_POLL_INTERVAL } from '../../src/watcher.js';
 import type { CodemapConfig, ScanResult } from '../../src/types.js';
 import type { Kernel } from '../../src/kernel.js';
+import type * as NodeFs from 'node:fs';
 
 // Store the watch callback so we can trigger it in tests
 let watchCallback: ((_eventType: string, filename: string | null) => void) | null = null;
@@ -12,7 +13,7 @@ let watchErrorCallback: ((err: Error) => void) | null = null;
 
 // Mock fs.watch
 vi.mock('node:fs', async () => {
-  const actual = await vi.importActual<typeof import('node:fs')>('node:fs');
+  const actual = await vi.importActual<typeof NodeFs>('node:fs');
   return {
     ...actual,
     statSync: vi.fn(actual.statSync),
@@ -179,7 +180,7 @@ describe('createFileWatcher', () => {
     const scanError = new Error('Scan failed');
     const kernel = createMockKernel({
       scan: vi.fn().mockRejectedValue(scanError),
-    } as any);
+    });
     const watcher = createFileWatcher(kernel, mockConfig, 100);
     const errorListener = vi.fn();
     watcher.on('error', errorListener);
@@ -198,7 +199,7 @@ describe('createFileWatcher', () => {
   it('should handle non-Error thrown during scan', async () => {
     const kernel = createMockKernel({
       scan: vi.fn().mockRejectedValue('string error'),
-    } as any);
+    });
     const watcher = createFileWatcher(kernel, mockConfig, 100);
     const errorListener = vi.fn();
     watcher.on('error', errorListener);
@@ -238,7 +239,7 @@ describe('createFileWatcher', () => {
         scanResolve = () => resolve(createMockResult());
       });
     });
-    const kernel = createMockKernel({ scan: slowScan } as any);
+    const kernel = createMockKernel({ scan: slowScan });
     const watcher = createFileWatcher(kernel, mockConfig, 50);
 
     // Trigger first change
@@ -316,7 +317,7 @@ describe('createFileWatcher', () => {
       .fn()
       .mockImplementationOnce(() => new Promise((r) => { release = () => r(createMockResult()); }))
       .mockResolvedValue(createMockResult());
-    const kernel = createMockKernel({ scan } as Partial<Kernel>);
+    const kernel = createMockKernel({ scan });
     const watcher = createFileWatcher(kernel, mockConfig, 100);
     const changes: string[][] = [];
     watcher.on('change', (e) => changes.push([...e.changedFiles]));
@@ -359,7 +360,7 @@ describe('createFileWatcher', () => {
       .fn()
       .mockImplementationOnce(() => new Promise((r) => { release = () => r(createMockResult()); }))
       .mockResolvedValue(createMockResult());
-    const kernel = createMockKernel({ scan } as Partial<Kernel>);
+    const kernel = createMockKernel({ scan });
     const watcher = createFileWatcher(kernel, mockConfig, 100);
     watchCallback!('change', 'a.ts');
     await vi.advanceTimersByTimeAsync(150);
@@ -389,7 +390,7 @@ describe('createFileWatcher', () => {
     const scanError = new Error('Scan failed');
     const kernel = createMockKernel({
       scan: vi.fn().mockRejectedValue(scanError),
-    } as any);
+    });
     const watcher = createFileWatcher(kernel, mockConfig, 100);
 
     const throwingErrorListener = vi.fn().mockImplementation(() => {
@@ -432,6 +433,7 @@ describe('createFileWatcher', () => {
   it('should handle watch() throwing with non-Error value', async () => {
     const { watch: watchFn } = await import('node:fs');
     (watchFn as any).mockImplementationOnce(() => {
+      // eslint-disable-next-line @typescript-eslint/only-throw-error -- a non-Error throwable is the case under test
       throw 'string error from watch';
     });
 
@@ -467,7 +469,7 @@ describe('createFileWatcher', () => {
     it('polls source files at watch.interval instead of using fs.watch', async () => {
       const { watch: watchFn } = await import('node:fs');
       const callsBefore = vi.mocked(watchFn).mock.calls.length;
-      const kernel = createMockKernel({ customExtensions: vi.fn().mockReturnValue({ '.lua': 'lua' }) } as Partial<Kernel>);
+      const kernel = createMockKernel({ customExtensions: vi.fn().mockReturnValue({ '.lua': 'lua' }) });
       const watcher = createFileWatcher(kernel, pollingConfig({ polling: true, interval: 200 }), 10);
       const listener = vi.fn();
       watcher.on('change', listener);
@@ -499,7 +501,7 @@ describe('createFileWatcher', () => {
       vi.mocked(fs.statSync).mockImplementationOnce(() => {
         throw new Error('ENOENT');
       });
-      const kernel = createMockKernel({ customExtensions: vi.fn().mockReturnValue({}) } as Partial<Kernel>);
+      const kernel = createMockKernel({ customExtensions: vi.fn().mockReturnValue({}) });
       const watcher = createFileWatcher(kernel, pollingConfig({ polling: true, interval: 100 }), 10);
       const listener = vi.fn();
       watcher.on('change', listener);
@@ -510,7 +512,7 @@ describe('createFileWatcher', () => {
     });
 
     it('defaults the polling interval to DEFAULT_POLL_INTERVAL', async () => {
-      const kernel = createMockKernel({ customExtensions: vi.fn().mockReturnValue({}) } as Partial<Kernel>);
+      const kernel = createMockKernel({ customExtensions: vi.fn().mockReturnValue({}) });
       const watcher = createFileWatcher(kernel, pollingConfig({ polling: true }), 10);
       writeFileSync(join(dir, 'a.ts'), 'export const a = 2; // changed\n');
       await vi.advanceTimersByTimeAsync(DEFAULT_POLL_INTERVAL - 100);
