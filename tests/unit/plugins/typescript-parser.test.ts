@@ -732,3 +732,62 @@ export function run(): void { }`;
     expect(result.types[0]!.generics).toContain('V = unknown');
   });
 });
+
+describe('TypeScript parser: identifiers and generic arrows', () => {
+  const parser = getParser();
+
+  it('keeps declarations whose names contain $', () => {
+    const code = [
+      'export function $fn() {}',
+      'export const $arrow = () => 1;',
+      'export function a$b() {}',
+      'export class $Cls {',
+      '  $init(): void {}',
+      '}',
+      'export interface $Iface {',
+      '  $ref: string;',
+      '  $get(k: string): number;',
+      '}',
+      'export type $Alias = string;',
+      'export enum $E {',
+      '  $A,',
+      '}',
+      'export const $CONST = 1;',
+      '$(function () {});',
+    ].join('\n');
+    const result = parser.parse(code, 'test.ts');
+
+    expect(result.functions.map((f) => f.name)).toEqual(['$fn', '$arrow', 'a$b']);
+    expect(result.classes.map((c) => c.name)).toEqual(['$Cls']);
+    expect(result.classes[0]!.methods.map((m) => m.name)).toEqual(['$init']);
+    expect(result.interfaces.map((i) => i.name)).toEqual(['$Iface']);
+    expect(result.interfaces[0]!.properties.map((p) => p.name)).toEqual(['$ref']);
+    expect(result.interfaces[0]!.methods!.map((m) => m.name)).toEqual(['$get']);
+    expect(result.types.map((t) => t.name)).toEqual(['$Alias']);
+    expect(result.enums.map((e) => e.name)).toEqual(['$E']);
+    expect(result.enums[0]!.members).toEqual(['$A']);
+    expect(result.constants.map((c) => c.name)).toEqual(['$CONST']);
+  });
+
+  it('extracts generic arrow functions', () => {
+    const code = [
+      'export const load = async <T,>(url: string): Promise<T> => {',
+      '  return fetch(url) as T;',
+      '};',
+      'export const pick = <T extends { id: string }>(o: T, k: keyof T) => o[k];',
+      'export const identity = <T>(x: T): T => x;',
+    ].join('\n');
+    const result = parser.parse(code, 'test.ts');
+
+    expect(result.functions.map((f) => [f.name, f.params.map((p) => p.name), f.async])).toEqual([
+      ['load', ['url'], true],
+      ['pick', ['o', 'k'], false],
+      ['identity', ['x'], false],
+    ]);
+    expect(result.functions[0]!.returnType).toBe('Promise<T>');
+    expect(result.functions[0]!.loc).toBe(3);
+
+    const tsx = parser.parse('export const List = <T,>({ items }: { items: T[] }) => {\n  return null;\n};\n', 'test.tsx');
+    expect(tsx.components?.map((c) => c.name)).toEqual(['List']);
+  });
+});

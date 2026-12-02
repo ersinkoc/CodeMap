@@ -24,12 +24,14 @@ const TRIPLE_QUOTE_LANGUAGES = new Set(['kotlin', 'swift', 'dart', 'java', 'csha
 
 /**
  * Blank out a backslash escape starting at `i`, keeping an escaped newline
- * (line continuation) as a newline so line numbers stay aligned with the
- * original source.
+ * (line continuation, LF or CRLF) as a newline so line numbers stay aligned
+ * with the original source. The result has one character per consumed source
+ * character, so callers advance by its length.
  */
 function blankEscape(content: string, i: number): string {
   const next = content[i + 1];
   if (next === undefined) return ' ';
+  if (next === '\r' && content[i + 2] === '\n') return '  \n';
   return next === '\n' ? ' \n' : '  ';
 }
 
@@ -167,8 +169,9 @@ export function stripComments(content: string, language: string): string {
       i += run;
       while (i < len && content.slice(i, i + run) !== close) {
         if (content[i] === '\\' && language !== 'csharp') {
-          result += blankEscape(content, i);
-          i += 2;
+          const escaped = blankEscape(content, i);
+          result += escaped;
+          i += escaped.length;
           continue;
         }
         result += content[i] === '\n' ? '\n' : ' ';
@@ -191,8 +194,9 @@ export function stripComments(content: string, language: string): string {
       let depth = 0;
       while (i < len) {
         if (content[i] === '\\') {
-          result += blankEscape(content, i);
-          i += 2;
+          const escaped = blankEscape(content, i);
+          result += escaped;
+          i += escaped.length;
           continue;
         }
         if (content[i] === '$' && i + 1 < len && content[i + 1] === '{') {
@@ -224,8 +228,9 @@ export function stripComments(content: string, language: string): string {
       i++;
       while (i < len && content[i] !== '"') {
         if (content[i] === '\\') {
-          result += blankEscape(content, i);
-          i += 2;
+          const escaped = blankEscape(content, i);
+          result += escaped;
+          i += escaped.length;
           continue;
         }
         if (content[i] === '\n') {
@@ -266,8 +271,9 @@ export function stripComments(content: string, language: string): string {
       i++;
       while (i < len && content[i] !== "'") {
         if (content[i] === '\\') {
-          result += blankEscape(content, i);
-          i += 2;
+          const escaped = blankEscape(content, i);
+          result += escaped;
+          i += escaped.length;
           continue;
         }
         if (content[i] === '\n') {
@@ -361,8 +367,9 @@ function stripPythonComments(content: string): string {
       i += 3;
       while (i < len) {
         if (content[i] === '\\') {
-          result += blankEscape(content, i);
-          i += 2;
+          const escaped = blankEscape(content, i);
+          result += escaped;
+          i += escaped.length;
           continue;
         }
         if (
@@ -397,8 +404,9 @@ function stripPythonComments(content: string): string {
       i++;
       while (i < len && content[i] !== quote) {
         if (content[i] === '\\') {
-          result += blankEscape(content, i);
-          i += 2;
+          const escaped = blankEscape(content, i);
+          result += escaped;
+          i += escaped.length;
           continue;
         }
         if (content[i] === '\n') {
@@ -473,8 +481,9 @@ function stripRubyComments(content: string): string {
       i++;
       while (i < len && content[i] !== '"') {
         if (content[i] === '\\') {
-          result += blankEscape(content, i);
-          i += 2;
+          const escaped = blankEscape(content, i);
+          result += escaped;
+          i += escaped.length;
           continue;
         }
         if (content[i] === '\n') break;
@@ -494,8 +503,9 @@ function stripRubyComments(content: string): string {
       i++;
       while (i < len && content[i] !== "'") {
         if (content[i] === '\\') {
-          result += blankEscape(content, i);
-          i += 2;
+          const escaped = blankEscape(content, i);
+          result += escaped;
+          i += escaped.length;
           continue;
         }
         if (content[i] === '\n') break;

@@ -2,6 +2,12 @@
 
 ## [Unreleased]
 
+### Fixed
+
+- **TypeScript/JavaScript names containing `$`** (`function $()`, `const $store = …`, `class $Model`, `interface $Props`, `$init()` methods, `$ref` properties, `$A` enum members) were missing from the map. Identifiers may now contain `$` anywhere.
+- **TypeScript generic arrow functions** (`export const identity = <T>(x: T): T => x`, `async <T,>(url: string) => { … }`) were missing from the map; they are now listed with their parameters and return type (as components or hooks where their names say so).
+- **CRLF line continuations inside strings** (a `\` at the end of a line in a file with Windows line endings) ended the string early, so a `{` in its next line was counted as code and every later declaration in the file could disappear from the map. This affected every language that shares the comment/string stripper.
+
 ## [0.4.0] - 2026-12-02
 
 ### Added

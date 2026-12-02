@@ -354,3 +354,27 @@ code_after`;
     });
   });
 });
+
+describe('stripComments: line continuations', () => {
+  const crlf = (s: string): string => s.replace(/\n/g, '\r\n');
+
+  it('keeps a string open across a CRLF line continuation', () => {
+    for (const q of ['"', "'", '`']) {
+      const code = crlf(`x = ${q}a \\\n {{ ${q}; y = 1;\n`);
+      const result = stripComments(code, 'typescript');
+      expect(result).toHaveLength(code.length);
+      expect(result.split('\n')).toHaveLength(code.split('\n').length);
+      expect(result).not.toContain('{');
+      expect(result).toContain('y = 1;');
+    }
+    for (const lang of ['python', 'ruby', 'go']) {
+      const result = stripComments(crlf('s = "a \\\n { "\nz = 2\n'), lang);
+      expect(result).not.toContain('{');
+      expect(result).toContain('z = 2');
+    }
+  });
+
+  it('leaves an escaped lone \\r on its line', () => {
+    expect(stripComments('"a\\\rb" {', 'typescript')).toBe('       {');
+  });
+});

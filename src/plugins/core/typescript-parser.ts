@@ -36,20 +36,24 @@ import { estimateTokens, countLoc } from '../../token-estimator.js';
 // `=>` inside a type parameter (`<T extends (x: A) => B>`) does not close it
 const GENERIC = '<(?:=>|[^<>]|<(?:=>|[^<>]|<(?:=>|[^<>]|<(?:=>|[^<>])*>)*>)*>)*>';
 
-const ENUM_RE = /^(export\s+)?(?:declare\s+)?(const\s+)?enum\s+(\w+)/;
+const ENUM_RE = /^(export\s+)?(?:declare\s+)?(const\s+)?enum\s+([\w$]+)/;
 const INTERFACE_RE = new RegExp(
-  `^(export\\s+)?(?:default\\s+)?(?:declare\\s+)?interface\\s+(\\w+)\\s*(${GENERIC})?(\\s+extends\\s+(.+?))?\\s*\\{`,
+  `^(export\\s+)?(?:default\\s+)?(?:declare\\s+)?interface\\s+([\\w$]+)\\s*(${GENERIC})?(\\s+extends\\s+(.+?))?\\s*\\{`,
 );
-const TYPE_RE = new RegExp(`^(export\\s+)?(?:declare\\s+)?type\\s+(\\w+)\\s*(${GENERIC})?\\s*=\\s*(.*)`);
+const TYPE_RE = new RegExp(`^(export\\s+)?(?:declare\\s+)?type\\s+([\\w$]+)\\s*(${GENERIC})?\\s*=\\s*(.*)`);
 const CLASS_RE = new RegExp(
-  `^(export\\s+)?(?:default\\s+)?(?:declare\\s+)?(abstract\\s+)?class\\s+(\\w+)\\s*(?:${GENERIC})?` +
+  `^(export\\s+)?(?:default\\s+)?(?:declare\\s+)?(abstract\\s+)?class\\s+([\\w$]+)\\s*(?:${GENERIC})?` +
     `(\\s+extends\\s+([\\w$.]+(?:\\s*${GENERIC})?))?(\\s+implements\\s+(.+?))?\\s*\\{`,
 );
 const FUNCTION_RE = new RegExp(
-  `^(export\\s+)?(?:default\\s+)?(?:declare\\s+)?(async\\s+)?function\\s*(\\*)?\\s*(\\w+)\\s*(${GENERIC})?\\s*\\((.*)`,
+  `^(export\\s+)?(?:default\\s+)?(?:declare\\s+)?(async\\s+)?function\\s*(\\*)?\\s*([\\w$]+)\\s*(${GENERIC})?\\s*\\((.*)`,
 );
 const METHOD_RE = new RegExp(
-  `^(public|protected|private)?\\s*(static\\s+)?(?:override\\s+)?(async\\s+)?(\\w+)\\s*(${GENERIC})?\\s*\\(`,
+  `^(public|protected|private)?\\s*(static\\s+)?(?:override\\s+)?(async\\s+)?([\\w$]+)\\s*(${GENERIC})?\\s*\\(`,
+);
+// `const f = (…) =>`, `const f = x =>` and generic `const f = <T,>(…) =>`
+const ARROW_RE = new RegExp(
+  `^(export\\s+)?(const|let|var)\\s+([\\w$]+)\\s*(?::\\s*(.+?))?\\s*=\\s*(async\\s+)?(?:(?:${GENERIC}\\s*)?\\((.*)|([\\w$]+)\\s*=>)`,
 );
 // Matched against comment/string-stripped lines, so `declare module 'x' {`
 // appears with its module name blanked out.
@@ -371,9 +375,7 @@ function parseTypeScript(content: string, filePath: string): FileAnalysis {
     }
 
     // ─── Arrow functions / const declarations ─────────────
-    const arrowMatch = trimmed.match(
-      /^(export\s+)?(const|let|var)\s+(\w+)\s*(?::\s*(.+?))?\s*=\s*(async\s+)?(?:\((.*)|(\w+)\s*=>)/,
-    );
+    const arrowMatch = trimmed.match(ARROW_RE);
     if (arrowMatch) {
       const name = arrowMatch[3]!;
       const isAsync = !!arrowMatch[5];
@@ -425,7 +427,7 @@ function parseTypeScript(content: string, filePath: string): FileAnalysis {
     const indent = originalLine.length - originalLine.trimStart().length;
     if (indent === 0) {
       const constMatch = trimmed.match(
-        /^(export\s+)?(const|let|var)\s+(\w+)\s*(?::\s*(.+?))?\s*=\s*(?!.*(?:=>|\bfunction\b))/,
+        /^(export\s+)?(const|let|var)\s+([\w$]+)\s*(?::\s*(.+?))?\s*=\s*(?!.*(?:=>|\bfunction\b))/,
       );
       if (constMatch && !trimmed.includes('=>') && !trimmed.includes('function')) {
         constants.push({
@@ -561,7 +563,7 @@ function parseReExport(line: string, exports: ExportInfo[]): void {
 
   // export * from 'module'
   const starMatch = line.match(
-    /^export\s+\*\s+(?:as\s+(\w+)\s+)?from\s+['"]([^'"]+)['"]/,
+    /^export\s+\*\s+(?:as\s+([\w$]+)\s+)?from\s+['"]([^'"]+)['"]/,
   );
   if (starMatch) {
     exports.push({
@@ -803,7 +805,7 @@ function extractEnumMembers(body: string): string[] {
       first = false;
       continue; // Skip the enum declaration line
     }
-    const memberMatch = trimmed.match(/^(\w+)/);
+    const memberMatch = trimmed.match(/^([\w$]+)/);
     if (memberMatch && memberMatch[1] !== '}') {
       members.push(memberMatch[1]!);
     }
@@ -820,7 +822,7 @@ function extractProperties(body: string): PropertyInfo[] {
     const trimmed = line.trim();
 
     const propMatch = trimmed.match(
-      /^(public|protected|private)?\s*(static\s+)?(readonly\s+)?(\w+)(\?)?\s*:\s*(.+?)\s*[;,]?\s*$/,
+      /^(public|protected|private)?\s*(static\s+)?(readonly\s+)?([\w$]+)(\?)?\s*:\s*(.+?)\s*[;,]?\s*$/,
     );
     if (propMatch && !trimmed.includes('(')) {
       props.push({
@@ -886,7 +888,7 @@ function extractInterfaceMethods(body: string): FunctionInfo[] {
   for (const line of lines) {
     const trimmed = line.trim();
     // `name?(…)` (optional method) is matched too
-    const methodMatch = trimmed.match(/^(\w+)\??\s*(<[^>]*>)?\s*\((.+?)?\)\s*:\s*(.+?)\s*[;,]?\s*$/);
+    const methodMatch = trimmed.match(/^([\w$]+)\??\s*(<[^>]*>)?\s*\((.+?)?\)\s*:\s*(.+?)\s*[;,]?\s*$/);
     if (methodMatch) {
       methods.push({
         name: methodMatch[1]!,
