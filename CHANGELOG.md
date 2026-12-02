@@ -2,6 +2,8 @@
 
 ## [Unreleased]
 
+## [0.5.0] - 2026-12-02
+
 ### Fixed
 
 - **Ruby `private def name`** (and `protected def`, `public def`, `private_class_method def self.name`, `public_class_method def self.name`) methods were missing from the map. They are now listed with that visibility, which applies to that method only.
