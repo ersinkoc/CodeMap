@@ -289,6 +289,18 @@ export function stripComments(content: string, language: string): string {
       continue;
     }
 
+    // Kotlin/Swift backtick-quoted identifiers (`doesn't crash`, `default`):
+    // code, kept as written; quotes inside them do not open strings
+    if (ch === '`' && (language === 'kotlin' || language === 'swift')) {
+      const close = content.indexOf('`', i + 1);
+      const eol = content.indexOf('\n', i + 1);
+      if (close !== -1 && (eol === -1 || close < eol)) {
+        result += content.slice(i, close + 1);
+        i = close + 1;
+        continue;
+      }
+    }
+
     // Go raw strings: `...`
     if (ch === '`' && language === 'go') {
       result += ' ';

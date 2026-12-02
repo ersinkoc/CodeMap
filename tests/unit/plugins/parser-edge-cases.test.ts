@@ -338,3 +338,85 @@ describe('identifiers follow each language’s rules', () => {
     expect(JSON.stringify(dart.classes)).toContain('"C$.named"');
   });
 });
+
+describe('Ruby block ends', () => {
+  const ruby = getParser(createRubyParserPlugin);
+
+  it('does not treat modifier keywords as blocks', () => {
+    for (const mod of [' if ready?', ' unless done', ' while busy?', ' until done']) {
+      const r = ruby.parse(`class A\n  def post(x)\n    call(x)${mod}\n  end\nend\n\ndef after\nend\n`, 'a.rb');
+      expect([mod, r.classes.map((c) => [c.name, c.methods.map((m) => m.name), c.loc])]).toEqual([mod, [['A', ['post'], 5]]]);
+      expect(r.functions.map((f) => f.name)).toEqual(['after']);
+    }
+  });
+
+  it('balances block forms: assignments, loops with do, chained end, endless and one-line methods', () => {
+    const src = [
+      'class B',
+      '  def run',
+      '    x = if a then 1 else 2 end',
+      '    while running do',
+      '      step',
+      '    end',
+      '    list.map do |i|',
+      '      i',
+      '    end.compact',
+      '  end',
+      '  def area = w * h',
+      '  def one; end',
+      '  def kind',
+      '    self.class.name + end_time.to_s + h(if: 1).to_s',
+      '  end',
+      'end',
+      'def tail',
+      'end',
+    ].join('\n');
+    const r = ruby.parse(src, 'a.rb');
+    expect(r.classes.map((c) => [c.name, c.methods.map((m) => `${m.name}@${m.loc}`), c.loc])).toEqual([
+      ['B', ['run@9', 'area@1', 'one@1', 'kind@3'], 16],
+    ]);
+    expect(r.functions.map((f) => f.name)).toEqual(['tail']);
+  });
+
+  it('parses in linear time', () => {
+    // 2,000 classes whose methods use modifier `if`: each block used to scan to the end of the file
+    const chunk = 'class C\n  def a(x)\n    go(x) if x\n  end\nend\n';
+    const r = ruby.parse(chunk.repeat(2000), 'a.rb');
+    expect(r.classes).toHaveLength(2000);
+    expect(r.classes.every((c) => c.loc === 5)).toBe(true);
+  });
+});
+
+describe('backtick-quoted and Swift grammar identifiers', () => {
+  it('keeps Kotlin backtick-quoted names, quotes inside them included', () => {
+    const r = getParser(createKotlinParserPlugin).parse(
+      "class `Holder` {\n    fun `doesn't crash`() {\n        go()\n    }\n\n    fun after() {\n    }\n}\n\nfun `my test`() {}\nval `in` = 1\n",
+      'a.kt',
+    );
+    expect(r.classes.map((c) => [c.name, c.methods.map((m) => m.name)])).toEqual([['`Holder`', ["`doesn't crash`", 'after']]]);
+    expect(r.functions.map((f) => f.name)).toEqual(['`my test`']);
+    expect(r.constants.map((c) => c.name)).toEqual(['`in`']);
+  });
+
+  it('keeps Swift emoji, Unicode and backtick-quoted names and operator functions', () => {
+    const code = [
+      'func 🐶() {}',
+      'func `default`() {}',
+      'struct Vec {',
+      '    static func + (lhs: Vec, rhs: Vec) -> Vec { lhs }',
+      '    static func ==(lhs: Vec, rhs: Vec) -> Bool { true }',
+      '    static prefix func √(x: Vec) -> Vec { x }',
+      '    static func ..<(a: Vec, b: Vec) -> Vec { a }',
+      '    func `say "hi"`() {}',
+      '}',
+      'protocol Summable {',
+      '    static func +(lhs: Self, rhs: Self) -> Self',
+      '}',
+    ].join('\n');
+    const r = getParser(createSwiftParserPlugin).parse(code, 'a.swift');
+    expect(r.functions.map((f) => f.name)).toEqual(['🐶', '`default`']);
+    expect(r.structs!.find((c) => c.name === 'Vec')!.methods.map((m) => m.name)).toEqual(['+', '==', '√', '..<', '`say "hi"`']);
+    expect(JSON.stringify(r.interfaces)).toContain('"+"');
+    expect(getParser(createSwiftParserPlugin).parse('func 9lives() {}\n', 'a.swift').functions).toEqual([]);
+  });
+});

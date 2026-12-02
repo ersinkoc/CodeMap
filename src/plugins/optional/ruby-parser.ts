@@ -24,47 +24,63 @@ import { estimateTokens, countLoc } from '../../token-estimator.js';
 // ─── Ruby Block Keywords ──────────────────────────────────────────
 
 /**
- * Keywords that open a new block requiring a matching `end`.
+ * Block keywords as whole words (not `end_time`, `x.class`, `:end`, `if:`,
+ * `ready?`).
  */
-const BLOCK_OPENERS = /^(class|module|def|do|if|unless|while|until|for|begin|case)\b/;
+const BLOCK_KEYWORD_RE =
+  /(?<![\w\u0080-\u{10FFFF}.:@$])(class|module|def|do|if|unless|while|until|for|begin|case|end)(?![\w\u0080-\u{10FFFF}?!:])/gu;
+
+/** Keywords that open a block only at the start of a statement; after an expression they are modifiers (`x if y`). */
+const MODIFIER_KEYWORDS = new Set(['if', 'unless', 'while', 'until']);
+
+/** Text before a keyword that leaves it at the start of a statement or expression (`x = if …`, `foo(if …`). */
+const STATEMENT_START = /(?:^|[=([{,;|&])$/;
+
+/** Endless method (`def area = w * h`, `def twice(x) = x * 2`): no `end`. */
+const ENDLESS_DEF = /^def\s+(?:self\.)?[^\s(]+?(?:\([^)]*\)\s*|\s+)=(?![=~>])/u;
 
 /**
- * Find the end of a Ruby block (keyword...end based).
- * Counts opener keywords vs `end` keywords starting from the given line.
- * Returns the line index of the matching `end`.
+ * Block depth changes of one comment/string-stripped line, in order: +1 for
+ * each keyword that opens a block needing `end`, -1 for each `end`.
  */
-function findRubyBlockEnd(lines: readonly string[], startLine: number): number {
-  let depth = 0;
-
-  for (let i = startLine; i < lines.length; i++) {
-    const trimmed = lines[i]!.trim();
-    if (!trimmed) continue;
-
-    // Count block openers on this line
-    // We check each token separately to handle inline conditionals
-    const tokens = trimmed.split(/\s+/);
-    for (const token of tokens) {
-      if (BLOCK_OPENERS.test(token)) {
-        depth++;
-      }
+function blockEvents(line: string): number[] {
+  const events: number[] = [];
+  let loopOpened = false;
+  for (const m of line.matchAll(BLOCK_KEYWORD_RE)) {
+    const keyword = m[1]!;
+    if (keyword === 'end') {
+      events.push(-1);
+      continue;
     }
-
-    // Count `end` keywords (must be standalone token)
-    if (/^end\b/.test(trimmed) || /\bend$/.test(trimmed)) {
-      // Only count standalone `end` — not `end_with?` etc.
-      const endTokens = trimmed.split(/\s+/);
-      for (const t of endTokens) {
-        if (t === 'end') {
-          depth--;
-          if (depth === 0) {
-            return i;
-          }
-        }
-      }
+    if (MODIFIER_KEYWORDS.has(keyword) || keyword === 'for') {
+      if (!STATEMENT_START.test(line.slice(0, m.index).trimEnd())) continue;
+      if (keyword !== 'if' && keyword !== 'unless') loopOpened = true;
+    } else if (keyword === 'do' && loopOpened) {
+      loopOpened = false; // `while x do`: one block
+      continue;
+    } else if (keyword === 'def' && ENDLESS_DEF.test(line.slice(m.index))) {
+      continue;
     }
+    events.push(1);
   }
+  return events;
+}
 
-  return lines.length - 1;
+/**
+ * Find the end of a Ruby block (keyword...end based): the line whose `end`
+ * closes the block opened on `startLine`, or `startLine` when that line opens
+ * no block (endless method). Returns the last line if the block never closes.
+ */
+function findRubyBlockEnd(events: readonly (readonly number[])[], startLine: number): number {
+  let depth = 0;
+  for (let i = startLine; i < events.length; i++) {
+    for (const e of events[i]!) {
+      depth += e;
+      if (depth === 0 && e < 0) return i;
+    }
+    if (i === startLine && depth <= 0) return startLine;
+  }
+  return events.length - 1;
 }
 
 // ─── Parameter Parsing ──────────────────────────────────────────
@@ -179,6 +195,8 @@ function parseRubyParams(paramsStr: string): ParamInfo[] {
 function parseRuby(content: string, filePath: string): FileAnalysis {
   const stripped = stripComments(content, 'ruby');
   const lines = stripped.split('\n');
+  // Computed once: block ends are looked up for every class, module and method
+  const events = lines.map(blockEvents);
 
   const functions: FunctionInfo[] = [];
   const classes: ClassInfo[] = [];
@@ -272,7 +290,7 @@ function parseRuby(content: string, filePath: string): FileAnalysis {
     const moduleMatch = trimmed.match(/^module\s+([\w\u0080-\u{10FFFF}]+(?:::[\w\u0080-\u{10FFFF}]+)*)/u);
     if (moduleMatch) {
       const name = moduleMatch[1]!;
-      const endLine = findRubyBlockEnd(lines, i);
+      const endLine = findRubyBlockEnd(events, i);
       classStack.push({
         name,
         startLine: i,
@@ -292,7 +310,7 @@ function parseRuby(content: string, filePath: string): FileAnalysis {
     if (classMatch) {
       const name = classMatch[1]!;
       const extendsName = classMatch[2];
-      const endLine = findRubyBlockEnd(lines, i);
+      const endLine = findRubyBlockEnd(events, i);
       classStack.push({
         name,
         extends: extendsName,
@@ -351,7 +369,7 @@ function parseRuby(content: string, filePath: string): FileAnalysis {
       const isStatic = !!methodMatch[1];
       const name = methodMatch[2]!;
       const paramsStr = methodMatch[3] ?? '';
-      const endLine = findRubyBlockEnd(lines, i);
+      const endLine = findRubyBlockEnd(events, i);
 
       const currentClass = classStack.length > 0 ? classStack[classStack.length - 1] : undefined;
       const scope = currentClass ? currentClass.visibility : 'public';
