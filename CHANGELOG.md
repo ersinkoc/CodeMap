@@ -2,6 +2,14 @@
 
 ## [Unreleased]
 
+### Documentation
+
+- README "Simple API" example compiles: it declared `const map` twice in one scope (TypeScript error TS2451); the scan with options is now `jsonMap`. The Quick Start output sample shows the class line with its line count (`◆ UserService ← BaseService (95L)`) and the reverse dependencies in the sorted order the map prints them.
+
+### Internal
+
+- `tests/readme/readme-examples.test.ts` runs every README example verbatim on a small project written to a temporary directory and checks what it prints and returns (the Quick Start sample line by line, analysis results, incremental cache, language filter, a real watch-mode change event, `defineConfig`). The two custom-parser blocks return a placeholder; their documented behaviour (replacing a built-in parser, adding a new extension) is checked with real parsers. A drift guard fails when a README block changes without the test, and checks that every name a README block imports is exported.
+
 ## [0.5.0] - 2026-12-02
 
 ### Fixed

@@ -26,12 +26,12 @@ console.log(map.output);
 // # CODEMAP — ./src
 // ## FILES
 // ━━ services/user.ts (120L) [~340T]
-//   ◆ UserService ← BaseService
+//   ◆ UserService ← BaseService (95L)
 //     .async getById(id: string) → Promise<User>
 //   ◇ User { id: string, name: string }
 //
 // ## REVERSE DEPS (who imports me?)
-//   services/user.ts ← routes/api.ts, controllers/auth.ts
+//   services/user.ts ← controllers/auth.ts, routes/api.ts
 //
 // ## UNUSED EXPORTS
 //   ⚠ utils/legacy.ts: oldHelper, deprecatedFn
@@ -69,7 +69,7 @@ import { scan } from '@oxog/codemap';
 const map = await scan('./src');
 
 // With options
-const map = await scan('./src', {
+const jsonMap = await scan('./src', {
   format: 'json',
   incremental: true,
   complexity: true,
