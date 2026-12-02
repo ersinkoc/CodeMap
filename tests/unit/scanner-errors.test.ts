@@ -26,9 +26,15 @@ describe('scanDirectory - error handling with mocks', () => {
   afterEach(() => {
     vi.restoreAllMocks();
     // Re-wire mocks to real implementations
-    (fs.readFileSync as any).mockImplementation((...args: any[]) => (actualFs.readFileSync as any)(...args));
-    (fs.statSync as any).mockImplementation((...args: any[]) => (actualFs.statSync as any)(...args));
-    (fs.readdirSync as any).mockImplementation((...args: any[]) => (actualFs.readdirSync as any)(...args));
+    (fs.readFileSync as any).mockImplementation((...args: any[]) =>
+      (actualFs.readFileSync as any)(...args)
+    );
+    (fs.statSync as any).mockImplementation((...args: any[]) =>
+      (actualFs.statSync as any)(...args)
+    );
+    (fs.readdirSync as any).mockImplementation((...args: any[]) =>
+      (actualFs.readdirSync as any)(...args)
+    );
   });
 
   it('should skip files that throw on readFileSync', () => {

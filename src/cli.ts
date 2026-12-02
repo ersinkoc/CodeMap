@@ -39,7 +39,9 @@ const COMMANDS = ['inject', 'hook', 'init', 'stats'];
 function parseDebounce(value: string | undefined): number {
   const n = value !== undefined && /^\d+$/.test(value.trim()) ? Number(value) : NaN;
   if (!Number.isSafeInteger(n)) {
-    throw new UsageError(`Invalid --debounce value: ${value ?? '(missing)'} (expected milliseconds, e.g. 300)`);
+    throw new UsageError(
+      `Invalid --debounce value: ${value ?? '(missing)'} (expected milliseconds, e.g. 300)`
+    );
   }
   return n;
 }
@@ -185,7 +187,9 @@ function writeOutputs(kernel: Kernel, config: CodemapConfig, result: ScanResult)
     mkdirSync(outputDir, { recursive: true });
   }
 
-  const formats = (Array.isArray(config.format) ? config.format : [config.format]) as readonly FormatType[];
+  const formats = (
+    Array.isArray(config.format) ? config.format : [config.format]
+  ) as readonly FormatType[];
   for (const fmt of formats) {
     const formatter = kernel.getFormatter(fmt);
     if (formatter) {
@@ -195,10 +199,7 @@ function writeOutputs(kernel: Kernel, config: CodemapConfig, result: ScanResult)
   }
 
   // Write stats
-  writeFileSync(
-    join(outputDir, 'stats.json'),
-    JSON.stringify(result.stats, null, 2),
-  );
+  writeFileSync(join(outputDir, 'stats.json'), JSON.stringify(result.stats, null, 2));
 }
 
 /**
@@ -220,7 +221,7 @@ __mocks__/
 __tests__/
 fixtures/
 generated/
-`,
+`
     );
     console.log('Created .codemapignore');
   }
@@ -228,8 +229,12 @@ generated/
   // Create a config module the CLI actually loads. Plain ESM with a JSDoc
   // type so it works on every supported Node version and with `npx` (no
   // local install or TypeScript loader needed).
-  const hasConfig = ['codemap.config.ts', 'codemap.config.mts', 'codemap.config.js', 'codemap.config.mjs']
-    .some((name) => existsSync(join(cwd, name)));
+  const hasConfig = [
+    'codemap.config.ts',
+    'codemap.config.mts',
+    'codemap.config.js',
+    'codemap.config.mjs',
+  ].some((name) => existsSync(join(cwd, name)));
   if (!hasConfig) {
     writeFileSync(
       join(cwd, 'codemap.config.mjs'),
@@ -240,14 +245,15 @@ export default {
   format: ['compact'],
   complexity: true,
 };
-`,
+`
     );
     console.log('Created codemap.config.mjs');
   }
 
   // Update .gitignore to exclude codemap cache but keep map.txt
   const gitignorePath = join(cwd, '.gitignore');
-  const codemapGitignore = '\n# Codemap (keep map.txt for LLM access)\n.codemap/*\n!.codemap/map.txt\n';
+  const codemapGitignore =
+    '\n# Codemap (keep map.txt for LLM access)\n.codemap/*\n!.codemap/map.txt\n';
   if (existsSync(gitignorePath)) {
     const content = readFileSync(gitignorePath, 'utf-8');
     if (!content.includes('.codemap')) {
@@ -285,7 +291,9 @@ async function main(): Promise<void> {
   if (args.command === 'hook') {
     if (args.subcommand === 'install') {
       const success = installHook(cwd);
-      console.log(success ? 'Pre-commit hook installed.' : 'Failed to install hook (not a git repo?).');
+      console.log(
+        success ? 'Pre-commit hook installed.' : 'Failed to install hook (not a git repo?).'
+      );
       if (!success) process.exitCode = 1;
     } else if (args.subcommand === 'uninstall') {
       const success = uninstallHook(cwd);
@@ -343,7 +351,11 @@ async function main(): Promise<void> {
     // --debounce > config `watch.debounce` > 300 ms; `watch.polling` /
     // `watch.interval` are read from the config by the watcher.
     const watchConfig = typeof config.watch === 'object' ? config.watch : undefined;
-    const watcher = createFileWatcher(kernel, config, args.debounce ?? watchConfig?.debounce ?? 300);
+    const watcher = createFileWatcher(
+      kernel,
+      config,
+      args.debounce ?? watchConfig?.debounce ?? 300
+    );
 
     // Set once the watcher has written a map, so a slower initial scan that
     // started before the change cannot overwrite it with an older one.
@@ -353,7 +365,7 @@ async function main(): Promise<void> {
       updatedByWatcher = true;
       writeOutputs(kernel, config, event.map);
       console.log(
-        `Map updated: ${event.changedFiles.length} file(s) changed | ~${event.map.stats.totalTokens} tokens`,
+        `Map updated: ${event.changedFiles.length} file(s) changed | ~${event.map.stats.totalTokens} tokens`
       );
     });
 
@@ -383,7 +395,7 @@ async function main(): Promise<void> {
 
   const result = await runScan(config);
   console.log(
-    `Scan complete: ${result.stats.fileCount} files | ${result.stats.totalLoc.toLocaleString()} LOC | ~${result.stats.totalTokens.toLocaleString()} tokens | ${result.stats.scanDurationMs}ms`,
+    `Scan complete: ${result.stats.fileCount} files | ${result.stats.totalLoc.toLocaleString()} LOC | ~${result.stats.totalTokens.toLocaleString()} tokens | ${result.stats.scanDurationMs}ms`
   );
 }
 

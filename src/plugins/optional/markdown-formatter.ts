@@ -21,7 +21,7 @@ function formatMarkdown(result: ScanResult): string {
   lines.push(`# Codemap — ${displayRoot(result.root)}`);
   lines.push('');
   lines.push(
-    `> Generated: ${date} | Files: ${result.stats.fileCount} | LOC: ${result.stats.totalLoc.toLocaleString()} | ~${result.stats.totalTokens.toLocaleString()} tokens`,
+    `> Generated: ${date} | Files: ${result.stats.fileCount} | LOC: ${result.stats.totalLoc.toLocaleString()} | ~${result.stats.totalTokens.toLocaleString()} tokens`
   );
   lines.push('');
 
@@ -109,7 +109,10 @@ function formatMarkdown(result: ScanResult): string {
       const grouped = new Map<string, string[]>();
       for (const { file, name } of a.unusedExports) {
         let names = grouped.get(file);
-        if (!names) { names = []; grouped.set(file, names); }
+        if (!names) {
+          names = [];
+          grouped.set(file, names);
+        }
         names.push(name);
       }
       for (const [file, names] of grouped) {
@@ -212,10 +215,12 @@ function formatFileContent(file: FileAnalysis, lines: string[]): void {
 
 function formatFuncSig(func: FunctionInfo): string {
   const async = func.async ? 'async ' : '';
-  const params = func.params.map((p) => {
-    const opt = p.optional ? '?' : '';
-    return `${p.name}${opt}: ${p.type}`;
-  }).join(', ');
+  const params = func.params
+    .map((p) => {
+      const opt = p.optional ? '?' : '';
+      return `${p.name}${opt}: ${p.type}`;
+    })
+    .join(', ');
 
   // Constructors (and Ruby methods) have no return type: no dangling arrow
   return `${async}${func.name}(${params})${func.returnType ? ` → ${func.returnType}` : ''}`;

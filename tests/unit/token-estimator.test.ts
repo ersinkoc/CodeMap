@@ -16,7 +16,8 @@ describe('estimateTokens', () => {
 
   it('should use language-specific ratios', () => {
     // Use a long enough string so rounding differences are visible
-    const code = 'const x = 1; const y = 2; const z = 3; const w = 4; const v = 5; const u = 6; const t = 7; const s = 8;';
+    const code =
+      'const x = 1; const y = 2; const z = 3; const w = 4; const v = 5; const u = 6; const t = 7; const s = 8;';
     const tsTokens = estimateTokens(code, 'typescript');
     const goTokens = estimateTokens(code, 'go');
     const javaTokens = estimateTokens(code, 'java');
@@ -56,11 +57,7 @@ describe('estimateOutputTokens', () => {
 
 describe('countLoc', () => {
   it('should count non-empty, non-comment lines', () => {
-    const code = [
-      'const x = 1;',
-      'const y = 2;',
-      'const z = 3;',
-    ].join('\n');
+    const code = ['const x = 1;', 'const y = 2;', 'const z = 3;'].join('\n');
     expect(countLoc(code)).toBe(3);
   });
 
@@ -77,22 +74,12 @@ describe('countLoc', () => {
   });
 
   it('should skip empty lines', () => {
-    const code = [
-      'const x = 1;',
-      '',
-      '   ',
-      'const y = 2;',
-    ].join('\n');
+    const code = ['const x = 1;', '', '   ', 'const y = 2;'].join('\n');
     expect(countLoc(code)).toBe(2);
   });
 
   it('should skip lines starting with *', () => {
-    const code = [
-      '/**',
-      ' * JSDoc comment',
-      ' */',
-      'function hello() {}',
-    ].join('\n');
+    const code = ['/**', ' * JSDoc comment', ' */', 'function hello() {}'].join('\n');
     // Lines starting with * (after trim) are skipped
     // '/**' starts with '/' not '*' but is not //, so it counts
     // ' * JSDoc comment' starts with '*' → skipped

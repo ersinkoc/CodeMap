@@ -49,9 +49,7 @@ function parsePhp(content: string, filePath: string): FileAnalysis {
     if (!trimmed || trimmed === '<?php' || trimmed === '?>') continue;
 
     // ─── Namespace ─────────────────────────────────────────
-    const nsMatch = trimmed.match(
-      /^namespace\s+([\w\u0080-\u{10FFFF}\\]+)\s*;/u,
-    );
+    const nsMatch = trimmed.match(/^namespace\s+([\w\u0080-\u{10FFFF}\\]+)\s*;/u);
     if (nsMatch) {
       const nsName = nsMatch[1]!;
       packages.push({
@@ -68,7 +66,7 @@ function parsePhp(content: string, filePath: string): FileAnalysis {
 
     // ─── Use statements ────────────────────────────────────
     const useMatch = trimmed.match(
-      /^use\s+([\w\u0080-\u{10FFFF}\\]+)(?:\s+as\s+([\w\u0080-\u{10FFFF}]+))?\s*;/u,
+      /^use\s+([\w\u0080-\u{10FFFF}\\]+)(?:\s+as\s+([\w\u0080-\u{10FFFF}]+))?\s*;/u
     );
     if (useMatch) {
       const fullPath = useMatch[1]!;
@@ -85,9 +83,7 @@ function parsePhp(content: string, filePath: string): FileAnalysis {
     }
 
     // Group use: use App\Models\{User, Post};
-    const groupUseMatch = trimmed.match(
-      /^use\s+([\w\u0080-\u{10FFFF}\\]+)\\\{(.+?)\}\s*;/u,
-    );
+    const groupUseMatch = trimmed.match(/^use\s+([\w\u0080-\u{10FFFF}\\]+)\\\{(.+?)\}\s*;/u);
     if (groupUseMatch) {
       const basePath = groupUseMatch[1]!;
       const names = groupUseMatch[2]!
@@ -109,16 +105,14 @@ function parsePhp(content: string, filePath: string): FileAnalysis {
 
     // ─── Interfaces ────────────────────────────────────────
     const ifaceMatch = trimmed.match(
-      /^interface\s+([\w\u0080-\u{10FFFF}]+)(?:\s+extends\s+(.+?))?\s*\{/u,
+      /^interface\s+([\w\u0080-\u{10FFFF}]+)(?:\s+extends\s+(.+?))?\s*\{/u
     );
     if (ifaceMatch) {
       const endLine = findBlockEnd(lines, i);
       const bodyLines = lines.slice(i + 1, endLine);
       const methods = extractPhpInterfaceMethods(bodyLines);
       const extendsStr = ifaceMatch[2];
-      const extendsArr = extendsStr
-        ? splitTopLevel(extendsStr)
-        : undefined;
+      const extendsArr = extendsStr ? splitTopLevel(extendsStr) : undefined;
 
       // PHP interfaces are always exported (public)
       classes.push({
@@ -140,9 +134,7 @@ function parsePhp(content: string, filePath: string): FileAnalysis {
     }
 
     // ─── Traits ────────────────────────────────────────────
-    const traitMatch = trimmed.match(
-      /^trait\s+([\w\u0080-\u{10FFFF}]+)\s*\{/u,
-    );
+    const traitMatch = trimmed.match(/^trait\s+([\w\u0080-\u{10FFFF}]+)\s*\{/u);
     if (traitMatch) {
       const endLine = findBlockEnd(lines, i);
       const bodyLines = lines.slice(i + 1, endLine);
@@ -163,7 +155,7 @@ function parsePhp(content: string, filePath: string): FileAnalysis {
 
     // ─── Classes (abstract and concrete) ───────────────────
     const classMatch = trimmed.match(
-      /^(abstract\s+)?(final\s+)?class\s+([\w\u0080-\u{10FFFF}]+)(?:\s+extends\s+([\w\u0080-\u{10FFFF}]+))?(?:\s+implements\s+(.+?))?\s*\{/u,
+      /^(abstract\s+)?(final\s+)?class\s+([\w\u0080-\u{10FFFF}]+)(?:\s+extends\s+([\w\u0080-\u{10FFFF}]+))?(?:\s+implements\s+(.+?))?\s*\{/u
     );
     if (classMatch) {
       const endLine = findBlockEnd(lines, i);
@@ -171,9 +163,7 @@ function parsePhp(content: string, filePath: string): FileAnalysis {
       const classBody = bodyLines.join('\n');
 
       const implementsStr = classMatch[5];
-      const implementsArr = implementsStr
-        ? splitTopLevel(implementsStr)
-        : undefined;
+      const implementsArr = implementsStr ? splitTopLevel(implementsStr) : undefined;
 
       const methods = extractPhpClassMethods(bodyLines);
       const properties = extractPhpProperties(classBody);
@@ -204,9 +194,7 @@ function parsePhp(content: string, filePath: string): FileAnalysis {
     }
 
     // ─── Free functions ────────────────────────────────────
-    const fnMatch = trimmed.match(
-      /^function\s+([\w\u0080-\u{10FFFF}]+)\s*\(/u,
-    );
+    const fnMatch = trimmed.match(/^function\s+([\w\u0080-\u{10FFFF}]+)\s*\(/u);
     if (fnMatch) {
       const endLine = findBlockEnd(lines, i);
       const fullSig = collectPhpSignature(lines, i);
@@ -259,13 +247,11 @@ function extractPhpClassMethods(bodyLines: readonly string[]): FunctionInfo[] {
     const trimmed = bodyLines[i]!.trim();
 
     const methodMatch = trimmed.match(
-      /^(public|protected|private)?\s*(static\s+)?(abstract\s+)?function\s+([\w\u0080-\u{10FFFF}]+)\s*\(/u,
+      /^(public|protected|private)?\s*(static\s+)?(abstract\s+)?function\s+([\w\u0080-\u{10FFFF}]+)\s*\(/u
     );
     if (methodMatch) {
       const isAbstract = !!methodMatch[3];
-      const endLine = isAbstract && trimmed.includes(';')
-        ? i
-        : findBlockEnd(bodyLines, i);
+      const endLine = isAbstract && trimmed.includes(';') ? i : findBlockEnd(bodyLines, i);
       const fullSig = collectPhpSignature(bodyLines, i);
       const params = parsePhpParams(fullSig);
       const returnType = extractPhpReturnType(fullSig);
@@ -297,7 +283,7 @@ function extractPhpInterfaceMethods(bodyLines: readonly string[]): FunctionInfo[
     const trimmed = bodyLines[i]!.trim();
 
     const methodMatch = trimmed.match(
-      /^(public\s+)?(static\s+)?function\s+([\w\u0080-\u{10FFFF}]+)\s*\(/u,
+      /^(public\s+)?(static\s+)?function\s+([\w\u0080-\u{10FFFF}]+)\s*\(/u
     );
     if (methodMatch) {
       const fullSig = collectPhpSignature(bodyLines, i);
@@ -332,7 +318,7 @@ function extractPhpProperties(body: string): PropertyInfo[] {
     // Match: public string $name; or protected static int $count = 0;
     // Supports union types (int|string), intersection types (Foo&Bar), and nullable types (?Type)
     const propMatch = trimmed.match(
-      /^(public|protected|private)\s+(static\s+)?(readonly\s+)?(?:(\?\s*[\w\u0080-\u{10FFFF}\\|&]+|[\w\u0080-\u{10FFFF}\\|&]+)\s+)?\$([\w\u0080-\u{10FFFF}]+)/u,
+      /^(public|protected|private)\s+(static\s+)?(readonly\s+)?(?:(\?\s*[\w\u0080-\u{10FFFF}\\|&]+|[\w\u0080-\u{10FFFF}\\|&]+)\s+)?\$([\w\u0080-\u{10FFFF}]+)/u
     );
     if (propMatch && !trimmed.includes('function')) {
       const typeStr = propMatch[4];
@@ -396,7 +382,7 @@ function extractPromotedProperties(bodyLines: readonly string[]): PropertyInfo[]
   // Check each param for visibility modifier (promoted property)
   for (const raw of rawParams) {
     const promotedMatch = raw.match(
-      /^(public|protected|private)\s+(?:(readonly)\s+)?(?:(\??\s*[\w\u0080-\u{10FFFF}\\|&]+)\s+)?\$([\w\u0080-\u{10FFFF}]+)/u,
+      /^(public|protected|private)\s+(?:(readonly)\s+)?(?:(\??\s*[\w\u0080-\u{10FFFF}\\|&]+)\s+)?\$([\w\u0080-\u{10FFFF}]+)/u
     );
     if (promotedMatch) {
       const visibility = promotedMatch[1] as PropertyInfo['scope'];
@@ -446,7 +432,6 @@ function collectPhpSignature(lines: readonly string[], startLine: number): strin
         }
       }
     }
-
   }
 
   return sig;
@@ -493,7 +478,7 @@ function parseOnePhpParam(raw: string): ParamInfo | null {
   // Match: [?Type] [$name|...$name] [= default]
   // Supports union types (int|string) and intersection types (Foo&Bar)
   const match = raw.match(
-    /^(?:(public|protected|private)\s+)?(?:(readonly)\s+)?(?:(\??\s*[\w\u0080-\u{10FFFF}\\|&]+)\s+)?(\.\.\.)?\$([\w\u0080-\u{10FFFF}]+)(?:\s*=\s*(.+))?$/u,
+    /^(?:(public|protected|private)\s+)?(?:(readonly)\s+)?(?:(\??\s*[\w\u0080-\u{10FFFF}\\|&]+)\s+)?(\.\.\.)?\$([\w\u0080-\u{10FFFF}]+)(?:\s*=\s*(.+))?$/u
   );
   if (match) {
     const typeStr = match[3];

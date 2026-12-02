@@ -5,7 +5,12 @@
  * Each case asserts the parser's observable output, not just that it runs.
  */
 import { describe, it, expect } from 'vitest';
-import type { LanguageParser, CodemapKernel, CodemapPlugin, FunctionInfo } from '../../../src/types.js';
+import type {
+  LanguageParser,
+  CodemapKernel,
+  CodemapPlugin,
+  FunctionInfo,
+} from '../../../src/types.js';
 import { createTypescriptParserPlugin } from '../../../src/plugins/core/typescript-parser.js';
 import { createPythonParserPlugin } from '../../../src/plugins/optional/python-parser.js';
 import { createGoParserPlugin } from '../../../src/plugins/optional/go-parser.js';
@@ -156,12 +161,7 @@ describe('Dart parser edge cases', () => {
   const parser = getParser(createDartParserPlugin);
 
   it('skips empty parameter segments', () => {
-    const code = [
-      'void f(int a, , {}, {}, this., int b) {',
-      '}',
-      'void g({}) {',
-      '}',
-    ].join('\n');
+    const code = ['void f(int a, , {}, {}, this., int b) {', '}', 'void g({}) {', '}'].join('\n');
     const result = parser.parse(code, 'a.dart');
     expect(paramNames(result.functions.find((f) => f.name === 'f'))).toEqual(['a', 'b']);
     expect(paramNames(result.functions.find((f) => f.name === 'g'))).toEqual([]);
@@ -234,7 +234,9 @@ describe('PHP parser edge cases', () => {
   });
 
   it('finds no promoted properties in an empty constructor', () => {
-    const code = ['<?php', 'class B {', '    public function __construct() {', '    }', '}'].join('\n');
+    const code = ['<?php', 'class B {', '    public function __construct() {', '    }', '}'].join(
+      '\n'
+    );
     const result = parser.parse(code, 'b.php');
     expect(result.classes.find((c) => c.name === 'B')?.properties).toEqual([]);
   });
@@ -306,25 +308,65 @@ describe('identifiers follow each language’s rules', () => {
   it('keeps non-ASCII names (Python, Go, Java, Kotlin, Rust, C#, Swift, PHP, Ruby)', () => {
     const py = getParser(createPythonParserPlugin).parse(
       'def größe(wert: int, **schlüssel) -> int:\n    return wert\n\nclass Größe:\n    pass\n',
-      'a.py',
+      'a.py'
     );
-    expect(py.functions.map((f) => [f.name, f.params.map((p) => p.name)])).toEqual([['größe', ['wert', '**schlüssel']]]);
+    expect(py.functions.map((f) => [f.name, f.params.map((p) => p.name)])).toEqual([
+      ['größe', ['wert', '**schlüssel']],
+    ]);
     expect(py.classes.map((c) => c.name)).toEqual(['Größe']);
 
-    const go = getParser(createGoParserPlugin).parse('package main\n\nfunc Ärger() {}\n\nfunc ärger() {}\n', 'a.go');
+    const go = getParser(createGoParserPlugin).parse(
+      'package main\n\nfunc Ärger() {}\n\nfunc ärger() {}\n',
+      'a.go'
+    );
     expect(go.functions.map((f) => [f.name, f.exported])).toEqual([
       ['Ärger', true],
       ['ärger', false],
     ]);
 
     const cases: Array<[() => CodemapPlugin, string, string, string[]]> = [
-      [createJavaParserPlugin, 'public class Größe {\n    public Größe(int wert) {}\n    public void berechne$(int größe) {}\n}\n', 'A.java', ['Größe', 'berechne$', 'größe']],
-      [createKotlinParserPlugin, 'fun größe(wert: Int): Int = wert\n\nclass Größe {\n}\n', 'a.kt', ['größe', 'Größe']],
-      [createRustParserPlugin, 'pub fn größe(wert: i32) -> i32 { wert }\n\npub enum Farbe {\n    Grün,\n}\n', 'a.rs', ['größe', 'Grün']],
-      [createCsharpParserPlugin, 'public class Größe\n{\n    public int Höhe { get; set; }\n}\n', 'a.cs', ['Größe', 'Höhe']],
-      [createSwiftParserPlugin, 'public func größe(wert: Int) -> Int { wert }\n\nprotocol Größe {\n}\n', 'a.swift', ['größe', 'Größe']],
-      [createPhpParserPlugin, '<?php\nclass Ärger {\n    public function größe(): int { return 1; }\n}\n', 'a.php', ['Ärger', 'größe']],
-      [createRubyParserPlugin, 'class Größe\n  MÄX = 3\n  def größe?\n  end\nend\n', 'a.rb', ['Größe', 'MÄX', 'größe?']],
+      [
+        createJavaParserPlugin,
+        'public class Größe {\n    public Größe(int wert) {}\n    public void berechne$(int größe) {}\n}\n',
+        'A.java',
+        ['Größe', 'berechne$', 'größe'],
+      ],
+      [
+        createKotlinParserPlugin,
+        'fun größe(wert: Int): Int = wert\n\nclass Größe {\n}\n',
+        'a.kt',
+        ['größe', 'Größe'],
+      ],
+      [
+        createRustParserPlugin,
+        'pub fn größe(wert: i32) -> i32 { wert }\n\npub enum Farbe {\n    Grün,\n}\n',
+        'a.rs',
+        ['größe', 'Grün'],
+      ],
+      [
+        createCsharpParserPlugin,
+        'public class Größe\n{\n    public int Höhe { get; set; }\n}\n',
+        'a.cs',
+        ['Größe', 'Höhe'],
+      ],
+      [
+        createSwiftParserPlugin,
+        'public func größe(wert: Int) -> Int { wert }\n\nprotocol Größe {\n}\n',
+        'a.swift',
+        ['größe', 'Größe'],
+      ],
+      [
+        createPhpParserPlugin,
+        '<?php\nclass Ärger {\n    public function größe(): int { return 1; }\n}\n',
+        'a.php',
+        ['Ärger', 'größe'],
+      ],
+      [
+        createRubyParserPlugin,
+        'class Größe\n  MÄX = 3\n  def größe?\n  end\nend\n',
+        'a.rb',
+        ['Größe', 'MÄX', 'größe?'],
+      ],
     ];
     for (const [create, code, file, names] of cases) {
       const out = dump(create, code, file);
@@ -333,7 +375,10 @@ describe('identifiers follow each language’s rules', () => {
   });
 
   it('keeps Dart names containing $ (Dart identifiers are ASCII letters, digits, _ and $)', () => {
-    const dart = getParser(createDartParserPlugin).parse('void $init() {}\n\nclass C$ {\n  C$();\n  C$.named();\n}\n', 'a.dart');
+    const dart = getParser(createDartParserPlugin).parse(
+      'void $init() {}\n\nclass C$ {\n  C$();\n  C$.named();\n}\n',
+      'a.dart'
+    );
     expect(dart.functions.map((f) => f.name)).toEqual(['$init']);
     expect(JSON.stringify(dart.classes)).toContain('"C$.named"');
   });
@@ -344,8 +389,14 @@ describe('Ruby block ends', () => {
 
   it('does not treat modifier keywords as blocks', () => {
     for (const mod of [' if ready?', ' unless done', ' while busy?', ' until done']) {
-      const r = ruby.parse(`class A\n  def post(x)\n    call(x)${mod}\n  end\nend\n\ndef after\nend\n`, 'a.rb');
-      expect([mod, r.classes.map((c) => [c.name, c.methods.map((m) => m.name), c.loc])]).toEqual([mod, [['A', ['post'], 5]]]);
+      const r = ruby.parse(
+        `class A\n  def post(x)\n    call(x)${mod}\n  end\nend\n\ndef after\nend\n`,
+        'a.rb'
+      );
+      expect([mod, r.classes.map((c) => [c.name, c.methods.map((m) => m.name), c.loc])]).toEqual([
+        mod,
+        [['A', ['post'], 5]],
+      ]);
       expect(r.functions.map((f) => f.name)).toEqual(['after']);
     }
   });
@@ -372,9 +423,9 @@ describe('Ruby block ends', () => {
       'end',
     ].join('\n');
     const r = ruby.parse(src, 'a.rb');
-    expect(r.classes.map((c) => [c.name, c.methods.map((m) => `${m.name}@${m.loc}`), c.loc])).toEqual([
-      ['B', ['run@9', 'area@1', 'one@1', 'kind@3'], 16],
-    ]);
+    expect(
+      r.classes.map((c) => [c.name, c.methods.map((m) => `${m.name}@${m.loc}`), c.loc])
+    ).toEqual([['B', ['run@9', 'area@1', 'one@1', 'kind@3'], 16]]);
     expect(r.functions.map((f) => f.name)).toEqual(['tail']);
   });
 
@@ -391,9 +442,11 @@ describe('backtick-quoted and Swift grammar identifiers', () => {
   it('keeps Kotlin backtick-quoted names, quotes inside them included', () => {
     const r = getParser(createKotlinParserPlugin).parse(
       "class `Holder` {\n    fun `doesn't crash`() {\n        go()\n    }\n\n    fun after() {\n    }\n}\n\nfun `my test`() {}\nval `in` = 1\n",
-      'a.kt',
+      'a.kt'
     );
-    expect(r.classes.map((c) => [c.name, c.methods.map((m) => m.name)])).toEqual([['`Holder`', ["`doesn't crash`", 'after']]]);
+    expect(r.classes.map((c) => [c.name, c.methods.map((m) => m.name)])).toEqual([
+      ['`Holder`', ["`doesn't crash`", 'after']],
+    ]);
     expect(r.functions.map((f) => f.name)).toEqual(['`my test`']);
     expect(r.constants.map((c) => c.name)).toEqual(['`in`']);
   });
@@ -415,20 +468,29 @@ describe('backtick-quoted and Swift grammar identifiers', () => {
     ].join('\n');
     const r = getParser(createSwiftParserPlugin).parse(code, 'a.swift');
     expect(r.functions.map((f) => f.name)).toEqual(['🐶', '`default`']);
-    expect(r.structs!.find((c) => c.name === 'Vec')!.methods.map((m) => m.name)).toEqual(['+', '==', '√', '..<', '`say "hi"`']);
+    expect(r.structs!.find((c) => c.name === 'Vec')!.methods.map((m) => m.name)).toEqual([
+      '+',
+      '==',
+      '√',
+      '..<',
+      '`say "hi"`',
+    ]);
     expect(JSON.stringify(r.interfaces)).toContain('"+"');
-    expect(getParser(createSwiftParserPlugin).parse('func 9lives() {}\n', 'a.swift').functions).toEqual([]);
+    expect(
+      getParser(createSwiftParserPlugin).parse('func 9lives() {}\n', 'a.swift').functions
+    ).toEqual([]);
   });
 });
 
 describe('Ruby visibility modifiers, heredocs and literals', () => {
   const ruby = getParser(createRubyParserPlugin);
-  const shape = (src: string): string[][] => ruby.parse(src, 'a.rb').classes.map((c) => c.methods.map((m) => m.name));
+  const shape = (src: string): string[][] =>
+    ruby.parse(src, 'a.rb').classes.map((c) => c.methods.map((m) => m.name));
 
   it('lists `private def` / `protected def` / `private_class_method def` methods with their visibility', () => {
     const r = ruby.parse(
       'class A\n  private def hidden(a)\n  end\n  protected def guarded\n  end\n  def open\n  end\n  private_class_method def self.build\n  end\nend\n',
-      'a.rb',
+      'a.rb'
     );
     expect(r.classes[0]!.methods.map((m) => [m.name, m.scope, !!m.static])).toEqual([
       ['hidden', 'private', false],
@@ -439,7 +501,8 @@ describe('Ruby visibility modifiers, heredocs and literals', () => {
   });
 
   it('treats heredoc bodies, regex and %-literals as text', () => {
-    const wrap = (stmt: string): string => `class A\n  def help\n    ${stmt}\n  end\n\n  def after\n  end\nend\n`;
+    const wrap = (stmt: string): string =>
+      `class A\n  def help\n    ${stmt}\n  end\n\n  def after\n  end\nend\n`;
     for (const stmt of [
       'puts <<~EOS\n      def fake\n      class Fake\n    EOS',
       "x = <<-'EOS'\n      if a\n      EOS",
@@ -456,10 +519,18 @@ describe('Ruby visibility modifiers, heredocs and literals', () => {
 
 describe('braces inside Kotlin/Swift backtick names', () => {
   it('does not count them as blocks', () => {
-    const src = (kw: string, name: string): string => `class T {\n    ${kw} ${name}() {\n        go()\n    }\n\n    ${kw} after() {\n    }\n}\n`;
-    const kt = getParser(createKotlinParserPlugin).parse(src('fun', '`returns { when open`'), 'a.kt');
-    expect(kt.classes.map((c) => c.methods.map((m) => m.name))).toEqual([['`returns { when open`', 'after']]);
+    const src = (kw: string, name: string): string =>
+      `class T {\n    ${kw} ${name}() {\n        go()\n    }\n\n    ${kw} after() {\n    }\n}\n`;
+    const kt = getParser(createKotlinParserPlugin).parse(
+      src('fun', '`returns { when open`'),
+      'a.kt'
+    );
+    expect(kt.classes.map((c) => c.methods.map((m) => m.name))).toEqual([
+      ['`returns { when open`', 'after'],
+    ]);
     const sw = getParser(createSwiftParserPlugin).parse(src('func', '`closes } early`'), 'a.swift');
-    expect(sw.classes.map((c) => c.methods.map((m) => m.name))).toEqual([['`closes } early`', 'after']]);
+    expect(sw.classes.map((c) => c.methods.map((m) => m.name))).toEqual([
+      ['`closes } early`', 'after'],
+    ]);
   });
 });

@@ -21,7 +21,9 @@ function formatLlmsTxt(result: ScanResult): string {
   lines.push('# Codebase Map');
   lines.push('');
   lines.push(`> Structural map of ${displayRoot(result.root)}`);
-  lines.push(`> ${result.stats.fileCount} files | ${result.stats.totalLoc.toLocaleString()} LOC | ~${result.stats.totalTokens.toLocaleString()} tokens`);
+  lines.push(
+    `> ${result.stats.fileCount} files | ${result.stats.totalLoc.toLocaleString()} LOC | ~${result.stats.totalTokens.toLocaleString()} tokens`
+  );
   lines.push(`> Generated: ${date}`);
   lines.push('');
 
@@ -82,7 +84,8 @@ function formatFileStructure(file: FileAnalysis, lines: string[]): void {
   for (const cls of file.classes) {
     let line = `- Class: ${cls.name}`;
     if (cls.extends) line += ` extends ${cls.extends}`;
-    if (cls.implements && cls.implements.length > 0) line += ` implements ${cls.implements.join(', ')}`;
+    if (cls.implements && cls.implements.length > 0)
+      line += ` implements ${cls.implements.join(', ')}`;
     lines.push(line);
     for (const method of cls.methods) {
       lines.push(`  - ${formatSig(method)}`);
@@ -91,7 +94,9 @@ function formatFileStructure(file: FileAnalysis, lines: string[]): void {
 
   // Interfaces
   for (const iface of file.interfaces) {
-    lines.push(`- Interface: ${iface.name} { ${iface.properties.map((p) => `${p.name}${p.optional ? '?' : ''}: ${p.type}`).join(', ')} }`);
+    lines.push(
+      `- Interface: ${iface.name} { ${iface.properties.map((p) => `${p.name}${p.optional ? '?' : ''}: ${p.type}`).join(', ')} }`
+    );
     for (const method of iface.methods ?? []) {
       lines.push(`  - ${formatSig(method)}`);
     }
@@ -115,7 +120,9 @@ function formatFileStructure(file: FileAnalysis, lines: string[]): void {
   // Structs
   if (file.structs) {
     for (const struct of file.structs) {
-      lines.push(`- Struct: ${struct.name} { ${struct.fields.map((f) => `${f.name}: ${f.type}`).join(', ')} }`);
+      lines.push(
+        `- Struct: ${struct.name} { ${struct.fields.map((f) => `${f.name}: ${f.type}`).join(', ')} }`
+      );
     }
   }
 
@@ -137,9 +144,7 @@ function formatFileStructure(file: FileAnalysis, lines: string[]): void {
 
 function formatSig(func: FunctionInfo): string {
   const async = func.async ? 'async ' : '';
-  const params = func.params
-    .map((p) => `${p.name}${p.optional ? '?' : ''}: ${p.type}`)
-    .join(', ');
+  const params = func.params.map((p) => `${p.name}${p.optional ? '?' : ''}: ${p.type}`).join(', ');
   // Constructors (and Ruby methods) have no return type: no dangling arrow
   return `${async}${func.name}(${params})${func.returnType ? ` → ${func.returnType}` : ''}`;
 }

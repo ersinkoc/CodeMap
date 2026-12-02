@@ -70,10 +70,7 @@ export function defineConfig(config: Partial<CodemapConfig>): Partial<CodemapCon
  * @param overrides - CLI flag overrides
  * @returns Fully resolved configuration
  */
-export function loadConfig(
-  cwd: string,
-  overrides?: Partial<CodemapConfig>,
-): CodemapConfig {
+export function loadConfig(cwd: string, overrides?: Partial<CodemapConfig>): CodemapConfig {
   const rcConfig = loadRcConfig(cwd);
   const pkgConfig = loadPackageJsonConfig(cwd);
   const fileConfig = loadConfigFile(cwd);
@@ -101,10 +98,7 @@ export function loadConfig(
 /**
  * Convert ScanOptions to a partial CodemapConfig.
  */
-export function scanOptionsToConfig(
-  root: string,
-  options?: ScanOptions,
-): Partial<CodemapConfig> {
+export function scanOptionsToConfig(root: string, options?: ScanOptions): Partial<CodemapConfig> {
   if (!options) return { root };
 
   return {
@@ -124,7 +118,9 @@ export function scanOptionsToConfig(
  */
 function validateConfig(config: Partial<CodemapConfig>): void {
   if (config.format !== undefined) {
-    const formats = (Array.isArray(config.format) ? config.format : [config.format]) as readonly FormatType[];
+    const formats = (
+      Array.isArray(config.format) ? config.format : [config.format]
+    ) as readonly FormatType[];
     if (formats.length === 0) {
       throw new ConfigError('At least one output format is required', {
         validFormats: [...VALID_FORMATS],
@@ -171,7 +167,7 @@ function loadRcConfig(cwd: string): Partial<CodemapConfig> {
     // A broken config file must not be silently replaced by defaults.
     throw new ConfigError(
       `Invalid .codemaprc: ${err instanceof Error ? err.message : String(err)}`,
-      { path: rcPath },
+      { path: rcPath }
     );
   }
 }
@@ -247,7 +243,7 @@ export async function loadConfigModule(cwd: string): Promise<Partial<CodemapConf
     } catch (err) {
       throw new ConfigError(
         `Failed to load ${name}: ${err instanceof Error ? err.message : String(err)}`,
-        { path: filePath },
+        { path: filePath }
       );
     }
     const value = mod.default;
@@ -272,7 +268,7 @@ export async function loadConfigModule(cwd: string): Promise<Partial<CodemapConf
  */
 export async function loadConfigAsync(
   cwd: string,
-  overrides?: Partial<CodemapConfig>,
+  overrides?: Partial<CodemapConfig>
 ): Promise<CodemapConfig> {
   const moduleConfig = await loadConfigModule(cwd);
   return loadConfig(cwd, { ...moduleConfig, ...overrides });

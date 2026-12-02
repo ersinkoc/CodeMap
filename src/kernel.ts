@@ -24,7 +24,12 @@ import type {
 import { existsSync, mkdirSync, readFileSync, writeFileSync } from 'node:fs';
 import { join } from 'node:path';
 import { PluginError, ScanError } from './errors.js';
-import { walkSourceFiles, readIgnorePatterns, readSourceFile, getLanguageForExtension } from './scanner.js';
+import {
+  walkSourceFiles,
+  readIgnorePatterns,
+  readSourceFile,
+  getLanguageForExtension,
+} from './scanner.js';
 import { createHash } from 'node:crypto';
 import { EXTENSION_LANGUAGE_MAP } from './language-map.js';
 import { estimateTokens, countLoc } from './token-estimator.js';
@@ -58,7 +63,7 @@ export function createKernel(config: CodemapConfig): Kernel {
  */
 export function setupKernel(
   config: CodemapConfig,
-  extraPlugins: readonly CodemapPlugin[] = [],
+  extraPlugins: readonly CodemapPlugin[] = []
 ): Kernel {
   const kernel = createKernel(config);
 
@@ -133,10 +138,7 @@ export class Kernel implements CodemapKernel<CodemapContext> {
    */
   use(plugin: CodemapPlugin): void {
     if (this.plugins.has(plugin.name)) {
-      throw new PluginError(
-        `Plugin "${plugin.name}" is already registered`,
-        plugin.name,
-      );
+      throw new PluginError(`Plugin "${plugin.name}" is already registered`, plugin.name);
     }
 
     // Check dependencies
@@ -146,7 +148,7 @@ export class Kernel implements CodemapKernel<CodemapContext> {
           throw new PluginError(
             `Plugin "${plugin.name}" requires "${dep}" which is not registered`,
             plugin.name,
-            { missingDependency: dep },
+            { missingDependency: dep }
           );
         }
       }
@@ -164,7 +166,7 @@ export class Kernel implements CodemapKernel<CodemapContext> {
       }
       throw new PluginError(
         `Failed to install plugin "${plugin.name}": ${err instanceof Error ? err.message : String(err)}`,
-        plugin.name,
+        plugin.name
       );
     }
   }
@@ -330,7 +332,10 @@ export class Kernel implements CodemapKernel<CodemapContext> {
     const incremental = !!config.incremental;
     const cachePath = join(config.output, 'cache.json');
     const previousCache = incremental ? loadIncrementalCache(cachePath) : null;
-    const nextCache: Record<string, IncrementalCacheEntry> = Object.create(null) as Record<string, IncrementalCacheEntry>;
+    const nextCache: Record<string, IncrementalCacheEntry> = Object.create(null) as Record<
+      string,
+      IncrementalCacheEntry
+    >;
     let reparsed = 0;
 
     // Parse each file
@@ -446,9 +451,9 @@ export class Kernel implements CodemapKernel<CodemapContext> {
     }
 
     // Format output with the primary format
-    const formats = (Array.isArray(config.format)
-      ? config.format
-      : [config.format]) as readonly FormatType[];
+    const formats = (
+      Array.isArray(config.format) ? config.format : [config.format]
+    ) as readonly FormatType[];
     const primaryFormat = formats[0] ?? 'compact';
     const formatter = this.formatters.get(primaryFormat);
     if (formatter) {
@@ -489,7 +494,10 @@ function loadIncrementalCache(cachePath: string): Record<string, IncrementalCach
     if (data.version !== CACHE_VERSION || !data.files || typeof data.files !== 'object') {
       return null; // Older/foreign cache format: do a full parse and rewrite it
     }
-    const files: Record<string, IncrementalCacheEntry> = Object.create(null) as Record<string, IncrementalCacheEntry>;
+    const files: Record<string, IncrementalCacheEntry> = Object.create(null) as Record<
+      string,
+      IncrementalCacheEntry
+    >;
     Object.assign(files, data.files);
     return files;
   } catch {
@@ -500,10 +508,13 @@ function loadIncrementalCache(cachePath: string): Record<string, IncrementalCach
 function saveIncrementalCache(
   outputDir: string,
   cachePath: string,
-  files: Record<string, IncrementalCacheEntry>,
+  files: Record<string, IncrementalCacheEntry>
 ): void {
   if (!existsSync(outputDir)) {
     mkdirSync(outputDir, { recursive: true });
   }
-  writeFileSync(cachePath, JSON.stringify({ version: CACHE_VERSION, timestamp: new Date().toISOString(), files }));
+  writeFileSync(
+    cachePath,
+    JSON.stringify({ version: CACHE_VERSION, timestamp: new Date().toISOString(), files })
+  );
 }

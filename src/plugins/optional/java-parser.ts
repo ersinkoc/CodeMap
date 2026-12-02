@@ -42,13 +42,35 @@ function isExported(vis: JavaVisibility | undefined): boolean {
 // ─── Keyword Guards ───────────────────────────────────────────────
 
 const CONTROL_KEYWORDS = new Set([
-  'if', 'else', 'for', 'while', 'do', 'switch', 'try', 'catch', 'finally',
-  'return', 'throw', 'new', 'super', 'this', 'import', 'package',
+  'if',
+  'else',
+  'for',
+  'while',
+  'do',
+  'switch',
+  'try',
+  'catch',
+  'finally',
+  'return',
+  'throw',
+  'new',
+  'super',
+  'this',
+  'import',
+  'package',
 ]);
 
 /** Modifiers that can never be a method's return type. */
 const MODIFIER_KEYWORDS = new Set([
-  'public', 'protected', 'private', 'static', 'abstract', 'final', 'synchronized', 'native', 'strictfp',
+  'public',
+  'protected',
+  'private',
+  'static',
+  'abstract',
+  'final',
+  'synchronized',
+  'native',
+  'strictfp',
 ]);
 
 // ─── Main Parser ──────────────────────────────────────────────────
@@ -80,13 +102,20 @@ function parseJava(content: string, filePath: string): FileAnalysis {
 
     // ─── Annotations ──────────────────────────────────────
     const annotationMatch = trimmed.match(/^@([\p{L}\p{Nl}\p{Nd}\p{Mn}\p{Mc}\p{Pc}\p{Sc}]+)/u);
-    if (annotationMatch && !trimmed.match(/^@[\p{L}\p{Nl}\p{Nd}\p{Mn}\p{Mc}\p{Pc}\p{Sc}]+.*\b(class|interface|enum|record)\b/u)) {
+    if (
+      annotationMatch &&
+      !trimmed.match(
+        /^@[\p{L}\p{Nl}\p{Nd}\p{Mn}\p{Mc}\p{Pc}\p{Sc}]+.*\b(class|interface|enum|record)\b/u
+      )
+    ) {
       pendingAnnotations.push(annotationMatch[1]!);
       continue;
     }
 
     // ─── Package ──────────────────────────────────────────
-    const packageMatch = trimmed.match(/^package\s+([\p{L}\p{Nl}\p{Nd}\p{Mn}\p{Mc}\p{Pc}\p{Sc}.]+)\s*;/u);
+    const packageMatch = trimmed.match(
+      /^package\s+([\p{L}\p{Nl}\p{Nd}\p{Mn}\p{Mc}\p{Pc}\p{Sc}.]+)\s*;/u
+    );
     if (packageMatch) {
       packages.push({
         name: packageMatch[1]!,
@@ -97,7 +126,9 @@ function parseJava(content: string, filePath: string): FileAnalysis {
     }
 
     // ─── Imports ──────────────────────────────────────────
-    const importMatch = trimmed.match(/^import\s+(static\s+)?([\p{L}\p{Nl}\p{Nd}\p{Mn}\p{Mc}\p{Pc}\p{Sc}.*]+)\s*;/u);
+    const importMatch = trimmed.match(
+      /^import\s+(static\s+)?([\p{L}\p{Nl}\p{Nd}\p{Mn}\p{Mc}\p{Pc}\p{Sc}.*]+)\s*;/u
+    );
     if (importMatch) {
       const fullPath = importMatch[2]!;
       const parts = fullPath.split('.');
@@ -115,7 +146,7 @@ function parseJava(content: string, filePath: string): FileAnalysis {
 
     // ─── Enums ────────────────────────────────────────────
     const enumMatch = trimmed.match(
-      /^(public\s+|protected\s+|private\s+)?(static\s+)?enum\s+([\p{L}\p{Nl}\p{Nd}\p{Mn}\p{Mc}\p{Pc}\p{Sc}]+)/u,
+      /^(public\s+|protected\s+|private\s+)?(static\s+)?enum\s+([\p{L}\p{Nl}\p{Nd}\p{Mn}\p{Mc}\p{Pc}\p{Sc}]+)/u
     );
     if (enumMatch) {
       const endLine = findBlockEnd(lines, i);
@@ -135,32 +166,27 @@ function parseJava(content: string, filePath: string): FileAnalysis {
 
     // ─── Interfaces ───────────────────────────────────────
     const ifaceMatch = trimmed.match(
-      /^(public\s+|protected\s+|private\s+)?(static\s+)?(sealed\s+)?interface\s+([\p{L}\p{Nl}\p{Nd}\p{Mn}\p{Mc}\p{Pc}\p{Sc}]+)(?:<([^>]*)>)?(?:\s+extends\s+(.+?))?(?:\s+permits\s+(.+?))?\s*\{/u,
+      /^(public\s+|protected\s+|private\s+)?(static\s+)?(sealed\s+)?interface\s+([\p{L}\p{Nl}\p{Nd}\p{Mn}\p{Mc}\p{Pc}\p{Sc}]+)(?:<([^>]*)>)?(?:\s+extends\s+(.+?))?(?:\s+permits\s+(.+?))?\s*\{/u
     );
     if (ifaceMatch) {
       const endLine = findBlockEnd(lines, i);
       const bodyLines = lines.slice(i + 1, endLine);
       const extendsStr = ifaceMatch[6];
-      const extendsArr = extendsStr
-        ? splitTopLevel(extendsStr)
-        : undefined;
+      const extendsArr = extendsStr ? splitTopLevel(extendsStr) : undefined;
       const vis = parseVisibility(ifaceMatch[1]?.trim());
       pendingAnnotations = [];
 
       // Capture permits clause into implements-like relationship
       const permitsStr = ifaceMatch[7];
-      const permitsArr = permitsStr
-        ? splitTopLevel(permitsStr)
-        : undefined;
+      const permitsArr = permitsStr ? splitTopLevel(permitsStr) : undefined;
 
       // Extract generic params with bounds
       const genericsStr = ifaceMatch[5];
       const generics = genericsStr ? extractJavaGenerics(genericsStr) : undefined;
 
       // Merge permits into extends (they represent subtype relationships)
-      const mergedExtends = extendsArr || permitsArr
-        ? [...(extendsArr ?? []), ...(permitsArr ?? [])]
-        : undefined;
+      const mergedExtends =
+        extendsArr || permitsArr ? [...(extendsArr ?? []), ...(permitsArr ?? [])] : undefined;
 
       interfaces.push({
         name: ifaceMatch[4]!,
@@ -177,7 +203,7 @@ function parseJava(content: string, filePath: string): FileAnalysis {
 
     // ─── Records ──────────────────────────────────────────
     const recordMatch = trimmed.match(
-      /^(public\s+|protected\s+|private\s+)?(static\s+)?(final\s+)?record\s+([\p{L}\p{Nl}\p{Nd}\p{Mn}\p{Mc}\p{Pc}\p{Sc}]+)\s*\(((?:[^()]|\((?:[^()]|\([^()]*\))*\))*)\)/u,
+      /^(public\s+|protected\s+|private\s+)?(static\s+)?(final\s+)?record\s+([\p{L}\p{Nl}\p{Nd}\p{Mn}\p{Mc}\p{Pc}\p{Sc}]+)\s*\(((?:[^()]|\((?:[^()]|\([^()]*\))*\))*)\)/u
     );
     if (recordMatch) {
       const endLine = findBlockEnd(lines, i);
@@ -209,7 +235,7 @@ function parseJava(content: string, filePath: string): FileAnalysis {
 
     // ─── Classes ──────────────────────────────────────────
     const classMatch = trimmed.match(
-      /^(public\s+|protected\s+|private\s+)?(static\s+)?(abstract\s+)?(final\s+)?(sealed\s+)?class\s+([\p{L}\p{Nl}\p{Nd}\p{Mn}\p{Mc}\p{Pc}\p{Sc}]+)(?:<(?:[^<>]|<(?:[^<>]|<(?:[^<>]|<[^<>]*>)*>)*>)*>)?(?:\s+extends\s+([\p{L}\p{Nl}\p{Nd}\p{Mn}\p{Mc}\p{Pc}\p{Sc}.]+(?:\s*<(?:[^<>]|<(?:[^<>]|<(?:[^<>]|<[^<>]*>)*>)*>)*>)?))?(?:\s+implements\s+(.+?))?(?:\s+permits\s+(.+?))?\s*\{/u,
+      /^(public\s+|protected\s+|private\s+)?(static\s+)?(abstract\s+)?(final\s+)?(sealed\s+)?class\s+([\p{L}\p{Nl}\p{Nd}\p{Mn}\p{Mc}\p{Pc}\p{Sc}]+)(?:<(?:[^<>]|<(?:[^<>]|<(?:[^<>]|<[^<>]*>)*>)*>)*>)?(?:\s+extends\s+([\p{L}\p{Nl}\p{Nd}\p{Mn}\p{Mc}\p{Pc}\p{Sc}.]+(?:\s*<(?:[^<>]|<(?:[^<>]|<(?:[^<>]|<[^<>]*>)*>)*>)*>)?))?(?:\s+implements\s+(.+?))?(?:\s+permits\s+(.+?))?\s*\{/u
     );
     if (classMatch) {
       const endLine = findBlockEnd(lines, i);
@@ -218,19 +244,14 @@ function parseJava(content: string, filePath: string): FileAnalysis {
       const vis = parseVisibility(classMatch[1]?.trim());
 
       const implementsStr = classMatch[8];
-      const implementsArr = implementsStr
-        ? splitTopLevel(implementsStr)
-        : undefined;
+      const implementsArr = implementsStr ? splitTopLevel(implementsStr) : undefined;
       const extendsName = classMatch[7]?.trim().split(/[<\s]/)[0];
 
       // Capture permits clause and merge into implements
       const permitsStr = classMatch[9];
-      const permitsArr = permitsStr
-        ? splitTopLevel(permitsStr)
-        : undefined;
-      const mergedImplements = implementsArr || permitsArr
-        ? [...(implementsArr ?? []), ...(permitsArr ?? [])]
-        : undefined;
+      const permitsArr = permitsStr ? splitTopLevel(permitsStr) : undefined;
+      const mergedImplements =
+        implementsArr || permitsArr ? [...(implementsArr ?? []), ...(permitsArr ?? [])] : undefined;
 
       const decorators = pendingAnnotations.length > 0 ? [...pendingAnnotations] : undefined;
       pendingAnnotations = [];
@@ -344,11 +365,15 @@ function parseOneJavaParam(raw: string): ParamInfo | null {
   if (!raw) return null;
 
   // Remove annotations like @NonNull, @Size(max = 5)
-  const cleaned = raw.replace(/@[\p{L}\p{Nl}\p{Nd}\p{Mn}\p{Mc}\p{Pc}\p{Sc}.]+(?:\s*\([^)]*\))?\s*/gu, '').trim();
+  const cleaned = raw
+    .replace(/@[\p{L}\p{Nl}\p{Nd}\p{Mn}\p{Mc}\p{Pc}\p{Sc}.]+(?:\s*\([^)]*\))?\s*/gu, '')
+    .trim();
   if (!cleaned) return null;
 
   // Handle varargs: Type... name
-  const varargsMatch = cleaned.match(/^(final\s+)?([\p{L}\p{Nl}\p{Nd}\p{Mn}\p{Mc}\p{Pc}\p{Sc}.<>,\s[\]?]+?)\.\.\.\s+([\p{L}\p{Nl}\p{Nd}\p{Mn}\p{Mc}\p{Pc}\p{Sc}]+)$/u);
+  const varargsMatch = cleaned.match(
+    /^(final\s+)?([\p{L}\p{Nl}\p{Nd}\p{Mn}\p{Mc}\p{Pc}\p{Sc}.<>,\s[\]?]+?)\.\.\.\s+([\p{L}\p{Nl}\p{Nd}\p{Mn}\p{Mc}\p{Pc}\p{Sc}]+)$/u
+  );
   if (varargsMatch) {
     return {
       name: '...' + varargsMatch[3]!,
@@ -358,7 +383,9 @@ function parseOneJavaParam(raw: string): ParamInfo | null {
 
   // Type name  or  final Type name
   // `?` for wildcards: List<? extends T>
-  const match = cleaned.match(/^(final\s+)?([\p{L}\p{Nl}\p{Nd}\p{Mn}\p{Mc}\p{Pc}\p{Sc}.<>,\s[\]?]+?)\s+([\p{L}\p{Nl}\p{Nd}\p{Mn}\p{Mc}\p{Pc}\p{Sc}]+)$/u);
+  const match = cleaned.match(
+    /^(final\s+)?([\p{L}\p{Nl}\p{Nd}\p{Mn}\p{Mc}\p{Pc}\p{Sc}.<>,\s[\]?]+?)\s+([\p{L}\p{Nl}\p{Nd}\p{Mn}\p{Mc}\p{Pc}\p{Sc}]+)$/u
+  );
   if (!match) return null;
 
   return {
@@ -376,7 +403,7 @@ function extractJavaFields(body: string): PropertyInfo[] {
 
     // Field: [visibility] [static] [final] Type name [= value];
     const fieldMatch = trimmed.match(
-      /^(public\s+|protected\s+|private\s+)?(static\s+)?(final\s+)?([\p{L}\p{Nl}\p{Nd}\p{Mn}\p{Mc}\p{Pc}\p{Sc}.<>,[\]\s]+?)\s+([\p{L}\p{Nl}\p{Nd}\p{Mn}\p{Mc}\p{Pc}\p{Sc}]+)\s*(?:=\s*.+?)?\s*;$/u,
+      /^(public\s+|protected\s+|private\s+)?(static\s+)?(final\s+)?([\p{L}\p{Nl}\p{Nd}\p{Mn}\p{Mc}\p{Pc}\p{Sc}.<>,[\]\s]+?)\s+([\p{L}\p{Nl}\p{Nd}\p{Mn}\p{Mc}\p{Pc}\p{Sc}]+)\s*(?:=\s*.+?)?\s*;$/u
     );
     if (fieldMatch && !trimmed.includes('(')) {
       const type = fieldMatch[4]!.trim();
@@ -407,7 +434,12 @@ function extractClassMethods(bodyLines: readonly string[]): FunctionInfo[] {
 
     // Collect annotations
     const annoMatch = trimmed.match(/^@([\p{L}\p{Nl}\p{Nd}\p{Mn}\p{Mc}\p{Pc}\p{Sc}]+)/u);
-    if (annoMatch && !trimmed.match(/^@[\p{L}\p{Nl}\p{Nd}\p{Mn}\p{Mc}\p{Pc}\p{Sc}]+.*\b(class|interface|enum|record)\b/u)) {
+    if (
+      annoMatch &&
+      !trimmed.match(
+        /^@[\p{L}\p{Nl}\p{Nd}\p{Mn}\p{Mc}\p{Pc}\p{Sc}]+.*\b(class|interface|enum|record)\b/u
+      )
+    ) {
       // Only treat as standalone annotation if the line is primarily the annotation
       if (trimmed.match(/^@[\p{L}\p{Nl}\p{Nd}\p{Mn}\p{Mc}\p{Pc}\p{Sc}]+(\s*\(.*\))?\s*$/u)) {
         pendingAnnotations.push(annoMatch[1]!);
@@ -417,7 +449,7 @@ function extractClassMethods(bodyLines: readonly string[]): FunctionInfo[] {
 
     // Method: [visibility] [static] [abstract] [final] [synchronized] [<generics>] ReturnType name(params)
     const methodMatch = trimmed.match(
-      /^(public\s+|protected\s+|private\s+)?(static\s+)?(abstract\s+)?(final\s+)?(synchronized\s+)?(?:<(?:[^<>]|<(?:[^<>]|<(?:[^<>]|<[^<>]*>)*>)*>)*>\s+)?([\p{L}\p{Nl}\p{Nd}\p{Mn}\p{Mc}\p{Pc}\p{Sc}.<>,[\]]+)\s+([\p{L}\p{Nl}\p{Nd}\p{Mn}\p{Mc}\p{Pc}\p{Sc}]+)\s*\(/u,
+      /^(public\s+|protected\s+|private\s+)?(static\s+)?(abstract\s+)?(final\s+)?(synchronized\s+)?(?:<(?:[^<>]|<(?:[^<>]|<(?:[^<>]|<[^<>]*>)*>)*>)*>\s+)?([\p{L}\p{Nl}\p{Nd}\p{Mn}\p{Mc}\p{Pc}\p{Sc}.<>,[\]]+)\s+([\p{L}\p{Nl}\p{Nd}\p{Mn}\p{Mc}\p{Pc}\p{Sc}]+)\s*\(/u
     );
     // `public Repo(...)` also fits the method pattern with the modifier as
     // return type; that is a constructor (handled below).
@@ -459,7 +491,7 @@ function extractClassMethods(bodyLines: readonly string[]): FunctionInfo[] {
 
     // Constructor: [visibility] ClassName(params) {
     const ctorMatch = trimmed.match(
-      /^(public\s+|protected\s+|private\s+)?(\p{Lu}[\p{L}\p{Nl}\p{Nd}\p{Mn}\p{Mc}\p{Pc}\p{Sc}]*)\s*\(/u,
+      /^(public\s+|protected\s+|private\s+)?(\p{Lu}[\p{L}\p{Nl}\p{Nd}\p{Mn}\p{Mc}\p{Pc}\p{Sc}]*)\s*\(/u
     );
     if (ctorMatch && !CONTROL_KEYWORDS.has(ctorMatch[2]!)) {
       const endLine = findBlockEnd(bodyLines, i);
@@ -500,7 +532,9 @@ function extractInterfaceMethods(bodyLines: readonly string[]): FunctionInfo[] {
     if (!trimmed) continue;
 
     // Collect annotations
-    const annoMatch = trimmed.match(/^@([\p{L}\p{Nl}\p{Nd}\p{Mn}\p{Mc}\p{Pc}\p{Sc}]+)(\s*\(.*\))?\s*$/u);
+    const annoMatch = trimmed.match(
+      /^@([\p{L}\p{Nl}\p{Nd}\p{Mn}\p{Mc}\p{Pc}\p{Sc}]+)(\s*\(.*\))?\s*$/u
+    );
     if (annoMatch) {
       pendingAnnotations.push(annoMatch[1]!);
       continue;
@@ -508,7 +542,7 @@ function extractInterfaceMethods(bodyLines: readonly string[]): FunctionInfo[] {
 
     // Interface method: [default] ReturnType name(params);
     const methodMatch = trimmed.match(
-      /^(default\s+)?(static\s+)?([\p{L}\p{Nl}\p{Nd}\p{Mn}\p{Mc}\p{Pc}\p{Sc}.<>,[\]]+)\s+([\p{L}\p{Nl}\p{Nd}\p{Mn}\p{Mc}\p{Pc}\p{Sc}]+)\s*\(((?:[^()]|\((?:[^()]|\([^()]*\))*\))*)\)\s*[;{]/u,
+      /^(default\s+)?(static\s+)?([\p{L}\p{Nl}\p{Nd}\p{Mn}\p{Mc}\p{Pc}\p{Sc}.<>,[\]]+)\s+([\p{L}\p{Nl}\p{Nd}\p{Mn}\p{Mc}\p{Pc}\p{Sc}]+)\s*\(((?:[^()]|\((?:[^()]|\([^()]*\))*\))*)\)\s*[;{]/u
     );
     if (methodMatch) {
       const name = methodMatch[4]!;

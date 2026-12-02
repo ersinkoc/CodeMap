@@ -20,14 +20,21 @@ import { createPythonParserPlugin } from '../../src/plugins/optional/python-pars
 
 function parserOf(factory: () => CodemapPlugin): LanguageParser {
   let captured: LanguageParser | undefined;
-  factory().install({ registerParser: (p: LanguageParser) => (captured = p) } as unknown as CodemapKernel);
+  factory().install({
+    registerParser: (p: LanguageParser) => (captured = p),
+  } as unknown as CodemapKernel);
   return captured!;
 }
 
 const classes = (factory: () => CodemapPlugin, file: string, src: string) =>
   parserOf(factory)
     .parse(src, file)
-    .classes.map((c) => ({ name: c.name, extends: c.extends, implements: c.implements, methods: c.methods.map((m) => m.name) }));
+    .classes.map((c) => ({
+      name: c.name,
+      extends: c.extends,
+      implements: c.implements,
+      methods: c.methods.map((m) => m.name),
+    }));
 
 describe('0.3.4: splitTopLevel', () => {
   it('keeps commas inside <>, (), [] and {} with their item', () => {
@@ -52,9 +59,16 @@ describe('0.3.4: generic arguments in heritage lists', () => {
       classes(
         createTypescriptParserPlugin,
         'a.ts',
-        'export class Store extends Base<A, B> implements Repo<User, string>, Disposable {\n  run(): void {}\n}\n',
-      ),
-    ).toEqual([{ name: 'Store', extends: 'Base<A,B>', implements: ['Repo<User, string>', 'Disposable'], methods: ['run'] }]);
+        'export class Store extends Base<A, B> implements Repo<User, string>, Disposable {\n  run(): void {}\n}\n'
+      )
+    ).toEqual([
+      {
+        name: 'Store',
+        extends: 'Base<A,B>',
+        implements: ['Repo<User, string>', 'Disposable'],
+        methods: ['run'],
+      },
+    ]);
   });
 
   it('Java', () => {
@@ -62,15 +76,28 @@ describe('0.3.4: generic arguments in heritage lists', () => {
       classes(
         createJavaParserPlugin,
         'A.java',
-        'public class Shop extends Base<? super T> implements Map<String, Integer>, Runnable {\n  public void run() {}\n}\n',
-      ),
-    ).toEqual([{ name: 'Shop', extends: 'Base', implements: ['Map<String, Integer>', 'Runnable'], methods: ['run'] }]);
+        'public class Shop extends Base<? super T> implements Map<String, Integer>, Runnable {\n  public void run() {}\n}\n'
+      )
+    ).toEqual([
+      {
+        name: 'Shop',
+        extends: 'Base',
+        implements: ['Map<String, Integer>', 'Runnable'],
+        methods: ['run'],
+      },
+    ]);
   });
 
   it('C#', () => {
     expect(
-      classes(createCsharpParserPlugin, 'a.cs', 'public class Cache : Dictionary<string, int>, IDisposable {\n  public void Run() {}\n}\n'),
-    ).toEqual([{ name: 'Cache', extends: 'Dictionary', implements: ['IDisposable'], methods: ['Run'] }]);
+      classes(
+        createCsharpParserPlugin,
+        'a.cs',
+        'public class Cache : Dictionary<string, int>, IDisposable {\n  public void Run() {}\n}\n'
+      )
+    ).toEqual([
+      { name: 'Cache', extends: 'Dictionary', implements: ['IDisposable'], methods: ['Run'] },
+    ]);
   });
 
   it('Kotlin', () => {
@@ -78,15 +105,23 @@ describe('0.3.4: generic arguments in heritage lists', () => {
       classes(
         createKotlinParserPlugin,
         'a.kt',
-        'class Repo : Base<A, B>(), Comparable<Pair<Int, Int>>, Runnable {\n  fun run() {}\n}\n',
-      ),
-    ).toEqual([{ name: 'Repo', extends: 'Base', implements: ['Comparable', 'Runnable'], methods: ['run'] }]);
+        'class Repo : Base<A, B>(), Comparable<Pair<Int, Int>>, Runnable {\n  fun run() {}\n}\n'
+      )
+    ).toEqual([
+      { name: 'Repo', extends: 'Base', implements: ['Comparable', 'Runnable'], methods: ['run'] },
+    ]);
   });
 
   it('Swift', () => {
     expect(
-      classes(createSwiftParserPlugin, 'a.swift', 'class Cache: Store<Key, Value>, Codable {\n  func run() {}\n}\n'),
-    ).toEqual([{ name: 'Cache', extends: 'Store<Key, Value>', implements: ['Codable'], methods: ['run'] }]);
+      classes(
+        createSwiftParserPlugin,
+        'a.swift',
+        'class Cache: Store<Key, Value>, Codable {\n  func run() {}\n}\n'
+      )
+    ).toEqual([
+      { name: 'Cache', extends: 'Store<Key, Value>', implements: ['Codable'], methods: ['run'] },
+    ]);
   });
 
   it('Dart (class with generic extends was missing)', () => {
@@ -94,29 +129,42 @@ describe('0.3.4: generic arguments in heritage lists', () => {
       classes(
         createDartParserPlugin,
         'a.dart',
-        'class Repo extends Base<A, B> with Mix<X, Y> implements Cmp<Pair<int, int>>, Runnable {\n  void run() {}\n}\n',
-      ),
+        'class Repo extends Base<A, B> with Mix<X, Y> implements Cmp<Pair<int, int>>, Runnable {\n  void run() {}\n}\n'
+      )
     ).toEqual([
-      { name: 'Repo', extends: 'Base', implements: ['Mix<X, Y>', 'Cmp<Pair<int, int>>', 'Runnable'], methods: ['run'] },
+      {
+        name: 'Repo',
+        extends: 'Base',
+        implements: ['Mix<X, Y>', 'Cmp<Pair<int, int>>', 'Runnable'],
+        methods: ['run'],
+      },
     ]);
   });
 
   it('Python', () => {
     expect(
-      classes(createPythonParserPlugin, 'a.py', 'class Cache(Generic[K, V], Base):\n    def run(self):\n        pass\n'),
-    ).toEqual([{ name: 'Cache', extends: 'Generic[K, V]', implements: ['Base'], methods: ['run'] }]);
+      classes(
+        createPythonParserPlugin,
+        'a.py',
+        'class Cache(Generic[K, V], Base):\n    def run(self):\n        pass\n'
+      )
+    ).toEqual([
+      { name: 'Cache', extends: 'Generic[K, V]', implements: ['Base'], methods: ['run'] },
+    ]);
   });
 });
 
 describe('0.3.4: K&R headers spanning several lines', () => {
   it('joins the header lines onto the first one and keeps the line count', () => {
-    expect(joinAllmanBraces(['public class A', '    extends B', '    implements C {', '}'])).toEqual([
-      'public class A extends B implements C {',
+    expect(
+      joinAllmanBraces(['public class A', '    extends B', '    implements C {', '}'])
+    ).toEqual(['public class A extends B implements C {', '', '', '}']);
+    expect(joinAllmanBraces(['class A', '    : Base,', '      IFoo {', '}'])).toEqual([
+      'class A : Base, IFoo {',
       '',
       '',
       '}',
     ]);
-    expect(joinAllmanBraces(['class A', '    : Base,', '      IFoo {', '}'])).toEqual(['class A : Base, IFoo {', '', '', '}']);
   });
 
   it('leaves statements and ordinary multi-line calls alone', () => {
@@ -134,15 +182,21 @@ describe('0.3.4: K&R headers spanning several lines', () => {
       classes(
         createJavaParserPlugin,
         'A.java',
-        'public class Shop\n    extends Base\n    implements Runnable, Closeable {\n  public void run() {}\n}\n',
-      ),
-    ).toEqual([{ name: 'Shop', extends: 'Base', implements: ['Runnable', 'Closeable'], methods: ['run'] }]);
+        'public class Shop\n    extends Base\n    implements Runnable, Closeable {\n  public void run() {}\n}\n'
+      )
+    ).toEqual([
+      { name: 'Shop', extends: 'Base', implements: ['Runnable', 'Closeable'], methods: ['run'] },
+    ]);
     expect(
-      classes(createCsharpParserPlugin, 'a.cs', 'public class Cache\n    : Base,\n      IDisposable {\n  public void Run() {}\n}\n'),
+      classes(
+        createCsharpParserPlugin,
+        'a.cs',
+        'public class Cache\n    : Base,\n      IDisposable {\n  public void Run() {}\n}\n'
+      )
     ).toEqual([{ name: 'Cache', extends: 'Base', implements: ['IDisposable'], methods: ['Run'] }]);
     const ts = parserOf(createTypescriptParserPlugin).parse(
       'export class Store\n  extends Base\n  implements Repo, Disposable {\n  run(): void {}\n}\n',
-      'a.ts',
+      'a.ts'
     );
     expect(ts.classes.map((c) => [c.name, c.extends, c.implements, c.loc])).toEqual([
       ['Store', 'Base', ['Repo', 'Disposable'], 5],
@@ -152,14 +206,30 @@ describe('0.3.4: K&R headers spanning several lines', () => {
 
 describe('0.3.4: K&R join never starts inside a parameter list', () => {
   it('leaves a destructured parameter list with a `key: value` line alone', () => {
-    const lines = ['export function F({', '  a = false,', "  '': b,", '  c,', '}: Props): R {', '  return x', '}'];
+    const lines = [
+      'export function F({',
+      '  a = false,',
+      "  '': b,",
+      '  c,',
+      '}: Props): R {',
+      '  return x',
+      '}',
+    ];
     expect(joinAllmanBraces(lines)).toEqual(lines);
   });
 });
 
 describe('0.3.4: K&R join leaves object literals alone', () => {
   it('does not join object literal lines whose blanked quoted keys start with `:`', () => {
-    const lines = ['    return {', '      ref: () => {},', '      role:         ,', '                  :      ,', '      style: {', '      },', '    }'];
+    const lines = [
+      '    return {',
+      '      ref: () => {},',
+      '      role:         ,',
+      '                  :      ,',
+      '      style: {',
+      '      },',
+      '    }',
+    ];
     expect(joinAllmanBraces(lines)).toEqual(lines);
   });
 

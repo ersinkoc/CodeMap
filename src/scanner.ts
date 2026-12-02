@@ -10,7 +10,12 @@
 
 import { readdirSync, statSync, readFileSync, realpathSync, type Dirent } from 'node:fs';
 import { join, extname, relative, resolve, sep } from 'node:path';
-import { shouldIgnore, globToRegex, isAnchoredPattern, DEFAULT_IGNORE_PATTERNS } from './utils/glob-matcher.js';
+import {
+  shouldIgnore,
+  globToRegex,
+  isAnchoredPattern,
+  DEFAULT_IGNORE_PATTERNS,
+} from './utils/glob-matcher.js';
 import { EXTENSION_LANGUAGE_MAP } from './language-map.js';
 
 /** Source file discovered by the walker (content not loaded) */
@@ -77,7 +82,10 @@ function compareNames(a: string, b: string): number {
  * @param options - Scan options
  * @returns Array of source file entries
  */
-export function walkSourceFiles(root: string, options: ScanDirectoryOptions = {}): SourceFileEntry[] {
+export function walkSourceFiles(
+  root: string,
+  options: ScanDirectoryOptions = {}
+): SourceFileEntry[] {
   const { ignorePatterns = [], languages, changedFiles, extraExtensions } = options;
 
   const allPatterns = [...DEFAULT_IGNORE_PATTERNS, ...ignorePatterns];
@@ -158,7 +166,10 @@ export function walkSourceFiles(root: string, options: ScanDirectoryOptions = {}
   return files;
 }
 
-function lookupExtra(map: Readonly<Record<string, string>> | undefined, ext: string): string | undefined {
+function lookupExtra(
+  map: Readonly<Record<string, string>> | undefined,
+  ext: string
+): string | undefined {
   if (!map) return undefined;
   const key = ext.toLowerCase();
   return Object.prototype.hasOwnProperty.call(map, key) ? map[key] : undefined;
@@ -253,7 +264,8 @@ export function readIgnorePatterns(root: string, cwd: string = process.cwd()): s
   const patterns: string[] = [];
 
   const rel = relative(absCwd, absRoot);
-  const rootInsideCwd = rel !== '' && !rel.startsWith('..') && !rel.startsWith(sep) && !/^[A-Za-z]:/.test(rel);
+  const rootInsideCwd =
+    rel !== '' && !rel.startsWith('..') && !rel.startsWith(sep) && !/^[A-Za-z]:/.test(rel);
 
   if (rootInsideCwd) {
     const rootDirs = rel.replace(/\\/g, '/').split('/');

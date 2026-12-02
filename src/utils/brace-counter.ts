@@ -183,7 +183,8 @@ const CONTINUES_PREVIOUS =
  * A continuation line that makes a K&R header (`{` on its last line) a
  * declaration header worth joining: `extends B`, `implements C {`, `: Base,`.
  */
-const HERITAGE_LINE = /^(?:(?:extends|implements|permits|throws|rethrows|where)\b|with\s+\w|:(?!:))/;
+const HERITAGE_LINE =
+  /^(?:(?:extends|implements|permits|throws|rethrows|where)\b|with\s+\w|:(?!:))/;
 
 /**
  * Whether joined K&R header lines form one complete header: brackets balanced
@@ -309,7 +310,10 @@ export function joinAllmanBraces(lines: readonly string[]): string[] {
     if (!trimmed.startsWith('{') && /\{\s*\}?$/.test(trimmed)) {
       // K&R header spanning several lines: `class A` / `extends B` / `implements C {`
       const start = headerStart(out, i);
-      const parts = out.slice(start, i + 1).map((l) => l.trim()).filter(Boolean);
+      const parts = out
+        .slice(start, i + 1)
+        .map((l) => l.trim())
+        .filter(Boolean);
       if (start < i && isKrHeader(parts)) {
         const indent = /^\s*/.exec(out[start]!)![0];
         out[start] = `${indent}${joinHeader(parts)}`;
@@ -330,7 +334,12 @@ export function joinAllmanBraces(lines: readonly string[]): string[] {
         start = headerStart(out, prev); // joined only after a `where` clause
       }
       const parts =
-        start >= 0 ? out.slice(start, prev + 1).map((l) => l.trim()).filter(Boolean) : [];
+        start >= 0
+          ? out
+              .slice(start, prev + 1)
+              .map((l) => l.trim())
+              .filter(Boolean)
+          : [];
       if (start >= 0 && (last !== ',' || parts.some((l) => /^where\b/.test(l)))) {
         const indent = /^\s*/.exec(out[start]!)![0];
         out[start] = `${indent}${joinHeader(parts)} ${trimmed}`;

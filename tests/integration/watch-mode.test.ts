@@ -24,7 +24,14 @@ describe('Watch Mode Integration', () => {
         files: [],
         dependencyGraph: {},
         externalDeps: {},
-        stats: { fileCount: 0, totalLoc: 0, totalTokens: 0, languageBreakdown: {}, scanDurationMs: 0, incremental: false },
+        stats: {
+          fileCount: 0,
+          totalLoc: 0,
+          totalTokens: 0,
+          languageBreakdown: {},
+          scanDurationMs: 0,
+          incremental: false,
+        },
       }),
     } as unknown as Kernel;
 
@@ -47,7 +54,14 @@ describe('Watch Mode Integration', () => {
         files: [],
         dependencyGraph: {},
         externalDeps: {},
-        stats: { fileCount: 0, totalLoc: 0, totalTokens: 0, languageBreakdown: {}, scanDurationMs: 0, incremental: false },
+        stats: {
+          fileCount: 0,
+          totalLoc: 0,
+          totalTokens: 0,
+          languageBreakdown: {},
+          scanDurationMs: 0,
+          incremental: false,
+        },
       }),
     } as unknown as Kernel;
 

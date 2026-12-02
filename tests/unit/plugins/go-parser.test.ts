@@ -413,7 +413,9 @@ type Embedded struct {
     const s = result.structs![0]!;
     // *io.Reader is an embedded type
     expect(s.embeds).toBeDefined();
-    expect(s.embeds!.some((e: string) => e.includes('io.Reader') || e.includes('Reader'))).toBe(true);
+    expect(s.embeds!.some((e: string) => e.includes('io.Reader') || e.includes('Reader'))).toBe(
+      true
+    );
   });
 
   it('should treat struct field as embed when typeStr equals name', () => {
@@ -510,7 +512,9 @@ import (
   db "myapp/db"
   "C"
 )`;
-    const kinds = Object.fromEntries(parser.parse(code, 'main.go').imports.map((i) => [i.from, i.kind]));
+    const kinds = Object.fromEntries(
+      parser.parse(code, 'main.go').imports.map((i) => [i.from, i.kind])
+    );
     expect(kinds).toEqual({
       'net/http': 'external',
       'encoding/json': 'external',

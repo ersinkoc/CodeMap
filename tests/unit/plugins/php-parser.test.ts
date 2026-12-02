@@ -2,10 +2,16 @@ import { describe, it, expect } from 'vitest';
 import { createPhpParserPlugin } from '../../../src/plugins/optional/php-parser.js';
 
 describe('PHP Parser Plugin', () => {
-  let parser: { name: string; extensions: readonly string[]; parse: (content: string, filePath: string) => any };
+  let parser: {
+    name: string;
+    extensions: readonly string[];
+    parse: (content: string, filePath: string) => any;
+  };
 
   const mockKernel = {
-    registerParser: (p: any) => { parser = p; },
+    registerParser: (p: any) => {
+      parser = p;
+    },
     registerFormatter: () => {},
     getParser: () => undefined,
     getParserForExtension: () => undefined,
@@ -386,7 +392,9 @@ function compute(int $x)
     return (string)$x;
 }`;
     const result = parser.parse(code, 'compute.php');
-    expect(result.functions.map((f: any) => [f.name, f.returnType])).toEqual([['compute', 'string']]);
+    expect(result.functions.map((f: any) => [f.name, f.returnType])).toEqual([
+      ['compute', 'string'],
+    ]);
   });
 
   it('should handle function with return type on next line', () => {

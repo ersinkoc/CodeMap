@@ -49,18 +49,14 @@ function parseRust(content: string, filePath: string): FileAnalysis {
     if (!trimmed) continue;
 
     // ─── Use statements ────────────────────────────────────
-    const useMatch = trimmed.match(
-      /^(pub\s+)?use\s+(.+?)\s*;\s*$/,
-    );
+    const useMatch = trimmed.match(/^(pub\s+)?use\s+(.+?)\s*;\s*$/);
     if (useMatch) {
       parseUseStatement(useMatch[2]!, !!useMatch[1], imports, exports);
       continue;
     }
 
     // ─── Modules ───────────────────────────────────────────
-    const modMatch = trimmed.match(
-      /^(pub(?:\(crate\))?\s+)?mod\s+(\p{XID_Continue}+)\s*;\s*$/u,
-    );
+    const modMatch = trimmed.match(/^(pub(?:\(crate\))?\s+)?mod\s+(\p{XID_Continue}+)\s*;\s*$/u);
     if (modMatch) {
       const isPub = !!modMatch[1];
       imports.push({
@@ -78,9 +74,7 @@ function parseRust(content: string, filePath: string): FileAnalysis {
     }
 
     // Inline module: mod name { ... }
-    const inlineModMatch = trimmed.match(
-      /^(pub(?:\(crate\))?\s+)?mod\s+(\p{XID_Continue}+)\s*\{/u,
-    );
+    const inlineModMatch = trimmed.match(/^(pub(?:\(crate\))?\s+)?mod\s+(\p{XID_Continue}+)\s*\{/u);
     if (inlineModMatch) {
       const endLine = findBlockEnd(lines, i);
       if (inlineModMatch[1]) {
@@ -98,7 +92,7 @@ function parseRust(content: string, filePath: string): FileAnalysis {
 
     // ─── Structs ───────────────────────────────────────────
     const structMatch = trimmed.match(
-      /^(pub(?:\(crate\))?\s+)?struct\s+(\p{XID_Continue}+)(?:<([^>]*)>)?\s*(?:\{|;|\()/u,
+      /^(pub(?:\(crate\))?\s+)?struct\s+(\p{XID_Continue}+)(?:<([^>]*)>)?\s*(?:\{|;|\()/u
     );
     if (structMatch) {
       const derives = collectDerives(lines, i);
@@ -137,7 +131,7 @@ function parseRust(content: string, filePath: string): FileAnalysis {
 
     // ─── Enums ─────────────────────────────────────────────
     const enumMatch = trimmed.match(
-      /^(pub(?:\(crate\))?\s+)?enum\s+(\p{XID_Continue}+)(?:<(?:[^<>]|<(?:[^<>]|<(?:[^<>]|<[^<>]*>)*>)*>)*>)?\s*\{/u,
+      /^(pub(?:\(crate\))?\s+)?enum\s+(\p{XID_Continue}+)(?:<(?:[^<>]|<(?:[^<>]|<(?:[^<>]|<[^<>]*>)*>)*>)*>)?\s*\{/u
     );
     if (enumMatch) {
       const endLine = findBlockEnd(lines, i);
@@ -156,7 +150,7 @@ function parseRust(content: string, filePath: string): FileAnalysis {
 
     // ─── Traits ────────────────────────────────────────────
     const traitMatch = trimmed.match(
-      /^(pub(?:\(crate\))?\s+)?(?:unsafe\s+)?trait\s+(\p{XID_Continue}+)(?:<([^>]*)>)?(?:\s*:\s*(.+?))?\s*\{/u,
+      /^(pub(?:\(crate\))?\s+)?(?:unsafe\s+)?trait\s+(\p{XID_Continue}+)(?:<([^>]*)>)?(?:\s*:\s*(.+?))?\s*\{/u
     );
     if (traitMatch) {
       const endLine = findBlockEnd(lines, i);
@@ -167,7 +161,10 @@ function parseRust(content: string, filePath: string): FileAnalysis {
       const traitGenerics = traitGenericsStr ? extractRustGenerics(traitGenericsStr) : undefined;
       const superTraitsStr = traitMatch[4];
       const superTraits = superTraitsStr
-        ? superTraitsStr.split('+').map((s) => s.trim()).filter(Boolean)
+        ? superTraitsStr
+            .split('+')
+            .map((s) => s.trim())
+            .filter(Boolean)
         : undefined;
 
       traits.push({
@@ -183,7 +180,7 @@ function parseRust(content: string, filePath: string): FileAnalysis {
 
     // ─── Impl blocks ──────────────────────────────────────
     const implMatch = trimmed.match(
-      /^(unsafe\s+)?impl(?:<(?:[^<>]|<(?:[^<>]|<(?:[^<>]|<[^<>]*>)*>)*>)*>)?\s+(?:(\p{XID_Continue}+(?:<(?:[^<>]|<(?:[^<>]|<(?:[^<>]|<[^<>]*>)*>)*>)*>)?)\s+for\s+)?(\p{XID_Continue}+)(?:<(?:[^<>]|<(?:[^<>]|<(?:[^<>]|<[^<>]*>)*>)*>)*>)?\s*\{/u,
+      /^(unsafe\s+)?impl(?:<(?:[^<>]|<(?:[^<>]|<(?:[^<>]|<[^<>]*>)*>)*>)*>)?\s+(?:(\p{XID_Continue}+(?:<(?:[^<>]|<(?:[^<>]|<(?:[^<>]|<[^<>]*>)*>)*>)*>)?)\s+for\s+)?(\p{XID_Continue}+)(?:<(?:[^<>]|<(?:[^<>]|<(?:[^<>]|<[^<>]*>)*>)*>)*>)?\s*\{/u
     );
     if (implMatch) {
       const endLine = findBlockEnd(lines, i);
@@ -214,7 +211,7 @@ function parseRust(content: string, filePath: string): FileAnalysis {
 
     // ─── Free functions ────────────────────────────────────
     const fnMatch = trimmed.match(
-      /^(pub(?:\(crate\))?\s+)?(const\s+)?(async\s+)?(unsafe\s+)?fn\s+(\p{XID_Continue}+)(?:<(?:[^<>]|<(?:[^<>]|<(?:[^<>]|<[^<>]*>)*>)*>)*>)?\s*\(/u,
+      /^(pub(?:\(crate\))?\s+)?(const\s+)?(async\s+)?(unsafe\s+)?fn\s+(\p{XID_Continue}+)(?:<(?:[^<>]|<(?:[^<>]|<(?:[^<>]|<[^<>]*>)*>)*>)*>)?\s*\(/u
     );
     if (fnMatch) {
       const endLine = findBlockEnd(lines, i);
@@ -315,7 +312,7 @@ function parseUseStatement(
   path: string,
   isPub: boolean,
   imports: ImportInfo[],
-  exports: ExportInfo[],
+  exports: ExportInfo[]
 ): void {
   // Determine the module path and imported names
   // e.g., "crate::module::Item" or "std::collections::HashMap"
@@ -346,7 +343,8 @@ function parseUseStatement(
     names = [importedName];
   }
 
-  const isExternal = !from.startsWith('crate') && !from.startsWith('self') && !from.startsWith('super');
+  const isExternal =
+    !from.startsWith('crate') && !from.startsWith('self') && !from.startsWith('super');
 
   imports.push({
     from: from || path,
@@ -408,7 +406,7 @@ function extractStructFields(bodyLines: readonly string[]): PropertyInfo[] {
     if (!trimmed || trimmed === '}') continue;
 
     const fieldMatch = trimmed.match(
-      /^(pub(?:\(crate\))?\s+)?(\p{XID_Continue}+)\s*:\s*(.+?)\s*,?\s*$/u,
+      /^(pub(?:\(crate\))?\s+)?(\p{XID_Continue}+)\s*:\s*(.+?)\s*,?\s*$/u
     );
     if (fieldMatch) {
       const isPub = !!fieldMatch[1];
@@ -453,12 +451,10 @@ function extractTraitMethods(bodyLines: readonly string[]): FunctionInfo[] {
     const trimmed = bodyLines[i]!.trim();
 
     const fnMatch = trimmed.match(
-      /^(async\s+)?fn\s+(\p{XID_Continue}+)(?:<(?:[^<>]|<(?:[^<>]|<(?:[^<>]|<[^<>]*>)*>)*>)*>)?\s*\(/u,
+      /^(async\s+)?fn\s+(\p{XID_Continue}+)(?:<(?:[^<>]|<(?:[^<>]|<(?:[^<>]|<[^<>]*>)*>)*>)*>)?\s*\(/u
     );
     if (fnMatch) {
-      const endLine = trimmed.includes(';')
-        ? i
-        : findBlockEnd(bodyLines, i);
+      const endLine = trimmed.includes(';') ? i : findBlockEnd(bodyLines, i);
       const fullSig = collectRustSignature(bodyLines, i);
       const params = parseRustParams(fullSig);
       const returnType = extractRustReturnType(fullSig);
@@ -488,7 +484,7 @@ function extractImplMethods(bodyLines: readonly string[], _typeName: string): Fu
     const trimmed = bodyLines[i]!.trim();
 
     const fnMatch = trimmed.match(
-      /^(pub(?:\(crate\))?\s+)?(const\s+)?(async\s+)?(unsafe\s+)?fn\s+(\p{XID_Continue}+)(?:<(?:[^<>]|<(?:[^<>]|<(?:[^<>]|<[^<>]*>)*>)*>)*>)?\s*\(/u,
+      /^(pub(?:\(crate\))?\s+)?(const\s+)?(async\s+)?(unsafe\s+)?fn\s+(\p{XID_Continue}+)(?:<(?:[^<>]|<(?:[^<>]|<(?:[^<>]|<[^<>]*>)*>)*>)*>)?\s*\(/u
     );
     if (fnMatch) {
       const endLine = findBlockEnd(bodyLines, i);
@@ -550,7 +546,6 @@ function collectRustSignature(lines: readonly string[], startLine: number): stri
         }
       }
     }
-
   }
 
   return sig;

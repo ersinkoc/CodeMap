@@ -135,13 +135,20 @@ function extractStructFields(bodyLines: readonly string[]): {
     if (!trimmed || trimmed === '{' || trimmed === '}') continue;
 
     // Embedded type: just a type name (possibly with *)
-    const embedMatch = trimmed.match(/^(\*?[\p{L}\p{Nd}_]+(?:\.[\p{L}\p{Nd}_]+)?)\s*(?:$|\/\/|\/\*)/u);
+    const embedMatch = trimmed.match(
+      /^(\*?[\p{L}\p{Nd}_]+(?:\.[\p{L}\p{Nd}_]+)?)\s*(?:$|\/\/|\/\*)/u
+    );
     // Field: name type `tags`
-    const fieldMatch = trimmed.match(/^([\p{L}\p{Nd}_]+)\s+(.+?)(?:\s+`[^`]*`)?\s*(?:$|\/\/|\/\*)/u);
+    const fieldMatch = trimmed.match(
+      /^([\p{L}\p{Nd}_]+)\s+(.+?)(?:\s+`[^`]*`)?\s*(?:$|\/\/|\/\*)/u
+    );
 
     if (fieldMatch && fieldMatch[1] && fieldMatch[2]) {
       const name = fieldMatch[1];
-      const typeStr = fieldMatch[2].trim().replace(/\s+`[^`]*`$/, '').trim();
+      const typeStr = fieldMatch[2]
+        .trim()
+        .replace(/\s+`[^`]*`$/, '')
+        .trim();
 
       // If it's a single word with no space, it might be an embed
       if (!typeStr || typeStr === name) {
@@ -204,11 +211,56 @@ function extractInterfaceMethods(bodyLines: readonly string[]): {
 
 /** Top-level packages of the Go standard library (plus cgo's `"C"`). */
 const GO_STDLIB_ROOTS = new Set([
-  'archive', 'bufio', 'builtin', 'bytes', 'cmp', 'compress', 'container', 'context', 'crypto',
-  'database', 'debug', 'embed', 'encoding', 'errors', 'expvar', 'flag', 'fmt', 'go', 'hash',
-  'html', 'image', 'index', 'io', 'iter', 'log', 'maps', 'math', 'mime', 'net', 'os', 'path',
-  'plugin', 'reflect', 'regexp', 'runtime', 'slices', 'sort', 'strconv', 'strings', 'structs',
-  'sync', 'syscall', 'testing', 'text', 'time', 'unicode', 'unique', 'unsafe', 'weak', 'C',
+  'archive',
+  'bufio',
+  'builtin',
+  'bytes',
+  'cmp',
+  'compress',
+  'container',
+  'context',
+  'crypto',
+  'database',
+  'debug',
+  'embed',
+  'encoding',
+  'errors',
+  'expvar',
+  'flag',
+  'fmt',
+  'go',
+  'hash',
+  'html',
+  'image',
+  'index',
+  'io',
+  'iter',
+  'log',
+  'maps',
+  'math',
+  'mime',
+  'net',
+  'os',
+  'path',
+  'plugin',
+  'reflect',
+  'regexp',
+  'runtime',
+  'slices',
+  'sort',
+  'strconv',
+  'strings',
+  'structs',
+  'sync',
+  'syscall',
+  'testing',
+  'text',
+  'time',
+  'unicode',
+  'unique',
+  'unsafe',
+  'weak',
+  'C',
 ]);
 
 /**
@@ -309,7 +361,9 @@ function parseGo(content: string, filePath: string): FileAnalysis {
     }
 
     // ─── Single const ────────────────────────────────────
-    const singleConstMatch = trimmed.match(/^const\s+([\p{L}\p{Nd}_]+)(?:\s+[\p{L}\p{Nd}_]+)?\s*=/u);
+    const singleConstMatch = trimmed.match(
+      /^const\s+([\p{L}\p{Nd}_]+)(?:\s+[\p{L}\p{Nd}_]+)?\s*=/u
+    );
     if (singleConstMatch) {
       constants.push({
         name: singleConstMatch[1]!,
@@ -384,7 +438,7 @@ function parseGo(content: string, filePath: string): FileAnalysis {
 
     // ─── Methods (func with receiver) ─────────────────────
     const methodMatch = trimmed.match(
-      /^func\s+\(\s*([\p{L}\p{Nd}_]+)\s+(\*?[\p{L}\p{Nd}_]+(?:\[.*?\])?)\s*\)\s+([\p{L}\p{Nd}_]+)\s*\(([^)]*)\)\s*(.*)/u,
+      /^func\s+\(\s*([\p{L}\p{Nd}_]+)\s+(\*?[\p{L}\p{Nd}_]+(?:\[.*?\])?)\s*\)\s+([\p{L}\p{Nd}_]+)\s*\(([^)]*)\)\s*(.*)/u
     );
     if (methodMatch) {
       const receiverType = methodMatch[2]!.replace(/^\*/, '').replace(/\[.*?\]$/, '');
@@ -410,9 +464,7 @@ function parseGo(content: string, filePath: string): FileAnalysis {
     }
 
     // ─── Functions ────────────────────────────────────────
-    const funcMatch = trimmed.match(
-      /^func\s+([\p{L}\p{Nd}_]+)(?:\[.*?\])?\s*\(([^)]*)\)\s*(.*)/u,
-    );
+    const funcMatch = trimmed.match(/^func\s+([\p{L}\p{Nd}_]+)(?:\[.*?\])?\s*\(([^)]*)\)\s*(.*)/u);
     if (funcMatch) {
       const name = funcMatch[1]!;
       const paramsStr = funcMatch[2] ?? '';

@@ -364,7 +364,9 @@ describe('llms-txt formatter', () => {
     });
     const output = formatter.format(result);
 
-    expect(output).toContain('Class: UserService extends BaseService implements Cacheable, Serializable');
+    expect(output).toContain(
+      'Class: UserService extends BaseService implements Cacheable, Serializable'
+    );
   });
 
   it('should format constants', () => {

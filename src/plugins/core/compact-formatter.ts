@@ -43,13 +43,13 @@ function fmtNum(n: number): string {
 }
 
 /** Format params list into compact string */
-function fmtParams(params: readonly { name: string; type: string; optional?: boolean | undefined }[]): string {
+function fmtParams(
+  params: readonly { name: string; type: string; optional?: boolean | undefined }[]
+): string {
   if (params.length === 0) return '()';
   const parts = params.map((p) => {
     const opt = p.optional ? '?' : '';
-    return p.type && p.type !== 'unknown'
-      ? `${p.name}${opt}: ${p.type}`
-      : `${p.name}${opt}`;
+    return p.type && p.type !== 'unknown' ? `${p.name}${opt}: ${p.type}` : `${p.name}${opt}`;
   });
   return `(${parts.join(', ')})`;
 }
@@ -89,7 +89,7 @@ function formatHeader(result: ScanResult): string {
 
   lines.push(`# CODEMAP — ${displayRoot(root)}`);
   lines.push(
-    `# Generated: ${date} | Files: ${fmtNum(stats.fileCount)} | LOC: ${fmtNum(stats.totalLoc)} | ~${fmtNum(stats.totalTokens)} tokens`,
+    `# Generated: ${date} | Files: ${fmtNum(stats.fileCount)} | LOC: ${fmtNum(stats.totalLoc)} | ~${fmtNum(stats.totalTokens)} tokens`
   );
 
   return lines.join('\n');
@@ -261,9 +261,7 @@ function formatFile(file: FileAnalysis): string {
   const fileLines: string[] = [];
 
   // File header: path, LOC, token estimate, complexity
-  const parts: string[] = [
-    `━━ ${file.path} (${file.loc}L) [~${fmtNum(file.estimatedTokens)}T]`,
-  ];
+  const parts: string[] = [`━━ ${file.path} (${file.loc}L) [~${fmtNum(file.estimatedTokens)}T]`];
   if (file.complexity != null) {
     parts.push(` [C:${file.complexity}]`);
   }
@@ -347,7 +345,7 @@ function formatDependencyGraph(graph: Readonly<Record<string, readonly string[]>
 
 function formatReverseDeps(analysis: CodeAnalysis): string {
   const entries = Object.entries(analysis.reverseDeps).filter(
-    ([, importers]) => importers.length > 0,
+    ([, importers]) => importers.length > 0
   );
   if (entries.length === 0) return '';
 
@@ -450,7 +448,7 @@ export function formatCompact(result: ScanResult, _options?: Record<string, unkn
     const wsLines: string[] = ['', '## WORKSPACES'];
     for (const [name, ws] of Object.entries(result.workspaces)) {
       wsLines.push(
-        `  ${name} (${ws.stats.fileCount} files, ${ws.stats.totalLoc.toLocaleString('en-US')}L, ~${ws.stats.totalTokens.toLocaleString('en-US')}T)`,
+        `  ${name} (${ws.stats.fileCount} files, ${ws.stats.totalLoc.toLocaleString('en-US')}L, ~${ws.stats.totalTokens.toLocaleString('en-US')}T)`
       );
     }
     sections.push(wsLines.join('\n'));

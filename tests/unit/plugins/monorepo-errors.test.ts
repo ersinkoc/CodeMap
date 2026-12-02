@@ -30,8 +30,8 @@ describe('Monorepo Plugin - error handling with mocks', () => {
 
   afterEach(() => {
     vi.restoreAllMocks();
-    (mockedFs.readdirSync as any).mockImplementation(
-      (...args: any[]) => (actualFs.readdirSync as any)(...args),
+    (mockedFs.readdirSync as any).mockImplementation((...args: any[]) =>
+      (actualFs.readdirSync as any)(...args)
     );
     for (const dir of tempDirs) {
       try {
@@ -61,7 +61,7 @@ describe('Monorepo Plugin - error handling with mocks', () => {
 
     actualFs.writeFileSync(
       path.join(dir, 'package.json'),
-      JSON.stringify({ name: 'root', workspaces: ['packages/*'] }),
+      JSON.stringify({ name: 'root', workspaces: ['packages/*'] })
     );
 
     const result = detectWorkspaces(dir);

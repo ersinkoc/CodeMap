@@ -74,7 +74,12 @@ export function countLoc(content: string): number {
 
   for (const line of lines) {
     const trimmed = line.trim();
-    if (trimmed && !trimmed.startsWith('//') && !trimmed.startsWith('#') && !trimmed.startsWith('*')) {
+    if (
+      trimmed &&
+      !trimmed.startsWith('//') &&
+      !trimmed.startsWith('#') &&
+      !trimmed.startsWith('*')
+    ) {
       count++;
     }
   }

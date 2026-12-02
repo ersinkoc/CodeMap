@@ -23,15 +23,11 @@ describe('defineConfig', () => {
   });
 
   it('should throw ConfigError for invalid format', () => {
-    expect(() =>
-      defineConfig({ format: 'yaml' as never }),
-    ).toThrow(ConfigError);
+    expect(() => defineConfig({ format: 'yaml' as never })).toThrow(ConfigError);
   });
 
   it('should throw ConfigError for invalid language', () => {
-    expect(() =>
-      defineConfig({ languages: ['brainfuck' as never] }),
-    ).toThrow(ConfigError);
+    expect(() => defineConfig({ languages: ['brainfuck' as never] })).toThrow(ConfigError);
   });
 
   it('should accept valid array of formats', () => {
@@ -98,10 +94,7 @@ describe('loadConfig', () => {
   });
 
   it('should load .codemaprc config', () => {
-    writeFileSync(
-      join(tempDir, '.codemaprc'),
-      JSON.stringify({ format: 'json' }),
-    );
+    writeFileSync(join(tempDir, '.codemaprc'), JSON.stringify({ format: 'json' }));
     const config = loadConfig(tempDir);
     expect(config.format).toBe('json');
   });
@@ -109,17 +102,14 @@ describe('loadConfig', () => {
   it('should load package.json codemap field', () => {
     writeFileSync(
       join(tempDir, 'package.json'),
-      JSON.stringify({ name: 'test', codemap: { complexity: true } }),
+      JSON.stringify({ name: 'test', codemap: { complexity: true } })
     );
     const config = loadConfig(tempDir);
     expect(config.complexity).toBe(true);
   });
 
   it('should apply CLI overrides over file configs', () => {
-    writeFileSync(
-      join(tempDir, '.codemaprc'),
-      JSON.stringify({ format: 'json' }),
-    );
+    writeFileSync(join(tempDir, '.codemaprc'), JSON.stringify({ format: 'json' }));
     const config = loadConfig(tempDir, { format: 'markdown' });
     expect(config.format).toBe('markdown');
   });
@@ -148,7 +138,7 @@ describe('loadConfig', () => {
   it('should ignore package.json without codemap field', () => {
     writeFileSync(
       join(tempDir, 'package.json'),
-      JSON.stringify({ name: 'test', version: '1.0.0' }),
+      JSON.stringify({ name: 'test', version: '1.0.0' })
     );
     const config = loadConfig(tempDir);
     expect(config.format).toBe('compact');
@@ -157,7 +147,7 @@ describe('loadConfig', () => {
   it('should ignore package.json with non-object codemap field', () => {
     writeFileSync(
       join(tempDir, 'package.json'),
-      JSON.stringify({ name: 'test', codemap: 'not-an-object' }),
+      JSON.stringify({ name: 'test', codemap: 'not-an-object' })
     );
     const config = loadConfig(tempDir);
     expect(config.format).toBe('compact');
@@ -170,10 +160,7 @@ describe('loadConfig', () => {
   });
 
   it('should try to load codemap.config.js file', () => {
-    writeFileSync(
-      join(tempDir, 'codemap.config.js'),
-      'export default { root: "./lib" };',
-    );
+    writeFileSync(join(tempDir, 'codemap.config.js'), 'export default { root: "./lib" };');
     // loadConfigFile tries to parse it but can't eval safely, so returns {}
     const config = loadConfig(tempDir);
     // The JS config is effectively a no-op (can't be parsed), so defaults apply
@@ -253,7 +240,10 @@ describe('loadConfigAsync / loadConfigModule', () => {
   });
 
   it('loads codemap.config.mjs (what `codemap init` generates)', async () => {
-    writeFileSync(join(dir, 'codemap.config.mjs'), "export default { root: './lib', format: ['json'] };\n");
+    writeFileSync(
+      join(dir, 'codemap.config.mjs'),
+      "export default { root: './lib', format: ['json'] };\n"
+    );
     const config = await loadConfigAsync(dir);
     expect(config.root).toBe(join(dir, 'lib'));
     expect(config.format).toEqual(['json']);
@@ -262,7 +252,7 @@ describe('loadConfigAsync / loadConfigModule', () => {
   it('loads codemap.config.ts with a default export', async () => {
     writeFileSync(
       join(dir, 'codemap.config.ts'),
-      "const cfg: { root: string; complexity: boolean } = { root: './app', complexity: true };\nexport default cfg;\n",
+      "const cfg: { root: string; complexity: boolean } = { root: './app', complexity: true };\nexport default cfg;\n"
     );
     const config = await loadConfigModule(dir);
     expect(config).toEqual({ root: './app', complexity: true });
@@ -270,7 +260,10 @@ describe('loadConfigAsync / loadConfigModule', () => {
 
   it('CLI overrides win over the config module, which wins over .codemaprc', async () => {
     writeFileSync(join(dir, '.codemaprc'), JSON.stringify({ format: 'markdown', root: './rc' }));
-    writeFileSync(join(dir, 'codemap.config.mjs'), "export default { format: 'json', root: './mod' };\n");
+    writeFileSync(
+      join(dir, 'codemap.config.mjs'),
+      "export default { format: 'json', root: './mod' };\n"
+    );
     const config = await loadConfigAsync(dir, { root: './cli' });
     expect(config.format).toBe('json');
     expect(config.root).toBe(join(dir, 'cli'));

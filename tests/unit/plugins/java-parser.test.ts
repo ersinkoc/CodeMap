@@ -2,10 +2,16 @@ import { describe, it, expect } from 'vitest';
 import { createJavaParserPlugin } from '../../../src/plugins/optional/java-parser.js';
 
 describe('Java Parser Plugin', () => {
-  let parser: { name: string; extensions: readonly string[]; parse: (content: string, filePath: string) => any };
+  let parser: {
+    name: string;
+    extensions: readonly string[];
+    parse: (content: string, filePath: string) => any;
+  };
 
   const mockKernel = {
-    registerParser: (p: any) => { parser = p; },
+    registerParser: (p: any) => {
+      parser = p;
+    },
     registerFormatter: () => {},
     getParser: () => undefined,
     getParserForExtension: () => undefined,

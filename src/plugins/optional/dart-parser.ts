@@ -76,7 +76,12 @@ function parseDartParams(paramsStr: string): ParamInfo[] {
       continue;
     }
     if (ch === '(' || ch === '<' || ch === '[' || ch === '{') depth++;
-    else if (ch === ')' || ch === ']' || ch === '}' || (ch === '>' && paramsStr[i - 1] !== '=' && paramsStr[i - 1] !== '-')) {
+    else if (
+      ch === ')' ||
+      ch === ']' ||
+      ch === '}' ||
+      (ch === '>' && paramsStr[i - 1] !== '=' && paramsStr[i - 1] !== '-')
+    ) {
       depth = Math.max(0, depth - 1);
     }
     if (ch === ',' && depth === 0) flush();
@@ -111,7 +116,11 @@ function parseDartParams(paramsStr: string): ParamInfo[] {
 /**
  * Parse a single Dart parameter.
  */
-function parseOneDartParam(rawParam: string, defaultValue: string | undefined, isOptional: boolean): ParamInfo | null {
+function parseOneDartParam(
+  rawParam: string,
+  defaultValue: string | undefined,
+  isOptional: boolean
+): ParamInfo | null {
   // Leading annotations: `@Deprecated('x') int a`
   const raw = rawParam.replace(/^(?:@[\w$]+(?:\([^)]*\))?\s+)+/u, '');
   if (!raw) return null;
@@ -158,7 +167,7 @@ function parseOneDartParam(rawParam: string, defaultValue: string | undefined, i
  */
 function extractClassMembers(
   bodyLines: readonly string[],
-  className: string,
+  className: string
 ): { methods: FunctionInfo[]; properties: PropertyInfo[] } {
   const methods: FunctionInfo[] = [];
   const properties: PropertyInfo[] = [];
@@ -178,13 +187,9 @@ function extractClassMembers(
     }
 
     // ─── Factory constructor ───────────────────────────
-    const factoryMatch = trimmed.match(
-      /^factory\s+([\w$]+)(?:\.([\w$]+))?\s*\(/u,
-    );
+    const factoryMatch = trimmed.match(/^factory\s+([\w$]+)(?:\.([\w$]+))?\s*\(/u);
     if (factoryMatch) {
-      const name = factoryMatch[2]
-        ? `${factoryMatch[1]!}.${factoryMatch[2]}`
-        : factoryMatch[1]!;
+      const name = factoryMatch[2] ? `${factoryMatch[1]!}.${factoryMatch[2]}` : factoryMatch[1]!;
       const endLine = trimmed.includes(';') ? i : findBlockEnd(bodyLines, i);
       const fullSig = collectDartSignature(bodyLines, i);
       const params = parseDartParams(extractParenContent(fullSig));
@@ -208,7 +213,7 @@ function extractClassMembers(
     // ─── Named constructor: ClassName.name(...) ─────────
     const namedCtorMatch = trimmed.match(
       // `$` is an identifier character in Dart and a regex anchor: escape it
-      new RegExp(`^${className.replace(/\$/g, '\\$')}\\.([\\w$]+)\\s*\\(`),
+      new RegExp(`^${className.replace(/\$/g, '\\$')}\\.([\\w$]+)\\s*\\(`)
     );
     if (namedCtorMatch) {
       const name = `${className}.${namedCtorMatch[1]!}`;
@@ -233,9 +238,7 @@ function extractClassMembers(
     }
 
     // ─── Default constructor: ClassName(...) ──────────────
-    const ctorMatch = trimmed.match(
-      new RegExp(`^${className.replace(/\$/g, '\\$')}\\s*\\(`),
-    );
+    const ctorMatch = trimmed.match(new RegExp(`^${className.replace(/\$/g, '\\$')}\\s*\\(`));
     if (ctorMatch) {
       const endLine = trimmed.includes(';') ? i : findBlockEnd(bodyLines, i);
       const fullSig = collectDartSignature(bodyLines, i);
@@ -258,9 +261,7 @@ function extractClassMembers(
     }
 
     // ─── Getter/setter (must be checked before methods) ──
-    const getterMatch = trimmed.match(
-      /^(static\s+)?(?:[\w$<>?,\s]+\s+)?get\s+([\w$]+)/u,
-    );
+    const getterMatch = trimmed.match(/^(static\s+)?(?:[\w$<>?,\s]+\s+)?get\s+([\w$]+)/u);
     if (getterMatch) {
       const name = getterMatch[2]!;
       const endLine = trimmed.includes(';') ? i : findBlockEnd(bodyLines, i);
@@ -279,9 +280,7 @@ function extractClassMembers(
       continue;
     }
 
-    const setterMatch = trimmed.match(
-      /^(static\s+)?set\s+([\w$]+)\s*\(/u,
-    );
+    const setterMatch = trimmed.match(/^(static\s+)?set\s+([\w$]+)\s*\(/u);
     if (setterMatch) {
       const name = setterMatch[2]!;
       const endLine = trimmed.includes(';') ? i : findBlockEnd(bodyLines, i);
@@ -304,9 +303,15 @@ function extractClassMembers(
 
     // ─── Methods (static/instance) ─────────────────────
     const methodMatch = trimmed.match(
-      /^(static\s+)?(?:Future<[^>]*>\s+|Stream<[^>]*>\s+|void\s+|[\w$<>?,\s]+\s+)([\w$]+)\s*\(/u,
+      /^(static\s+)?(?:Future<[^>]*>\s+|Stream<[^>]*>\s+|void\s+|[\w$<>?,\s]+\s+)([\w$]+)\s*\(/u
     );
-    if (methodMatch && !trimmed.startsWith('final ') && !trimmed.startsWith('const ') && !trimmed.startsWith('var ') && !trimmed.startsWith('late ')) {
+    if (
+      methodMatch &&
+      !trimmed.startsWith('final ') &&
+      !trimmed.startsWith('const ') &&
+      !trimmed.startsWith('var ') &&
+      !trimmed.startsWith('late ')
+    ) {
       const isStatic = !!methodMatch[1];
       const name = methodMatch[2]!;
 
@@ -343,7 +348,7 @@ function extractClassMembers(
 
     // ─── Field declarations ────────────────────────────
     const fieldMatch = trimmed.match(
-      /^(static\s+)?(final\s+|const\s+|late\s+(?:final\s+)?|var\s+)?([\w$<>?,\s]+?)\s+([\w$]+)\s*(?:=\s*.+?)?\s*;$/u,
+      /^(static\s+)?(final\s+|const\s+|late\s+(?:final\s+)?|var\s+)?([\w$<>?,\s]+?)\s+([\w$]+)\s*(?:=\s*.+?)?\s*;$/u
     );
     if (fieldMatch) {
       const isStatic = !!fieldMatch[1];
@@ -530,7 +535,10 @@ function parseDart(content: string, filePath: string): FileAnalysis {
       // Extract 'show'/'hide' names
       const showMatch = rawTrimmed.match(/\bshow\s+(.+?)(?:\bhide\b|;|$)/);
       const names = showMatch
-        ? showMatch[1]!.split(',').map((n) => n.trim()).filter(Boolean)
+        ? showMatch[1]!
+            .split(',')
+            .map((n) => n.trim())
+            .filter(Boolean)
         : [from.split('/').pop()?.replace('.dart', '') ?? from];
 
       imports.push({
@@ -560,7 +568,9 @@ function parseDart(content: string, filePath: string): FileAnalysis {
     if (typedefMatch) {
       const name = typedefMatch[1]!;
       // Extract the full type definition
-      const defMatch = trimmed.match(/^typedef\s+[\w$]+(?:<(?:[^<>]|<(?:[^<>]|<(?:[^<>]|<[^<>]*>)*>)*>)*>)?\s*=\s*(.+?)\s*;$/u);
+      const defMatch = trimmed.match(
+        /^typedef\s+[\w$]+(?:<(?:[^<>]|<(?:[^<>]|<(?:[^<>]|<[^<>]*>)*>)*>)*>)?\s*=\s*(.+?)\s*;$/u
+      );
       const typeStr = defMatch ? defMatch[1]! : 'unknown';
 
       types.push({
@@ -595,9 +605,7 @@ function parseDart(content: string, filePath: string): FileAnalysis {
     if (mixinMatch) {
       const name = mixinMatch[1]!;
       const onStr = mixinMatch[2];
-      const superTraits = onStr
-        ? splitTopLevel(onStr)
-        : undefined;
+      const superTraits = onStr ? splitTopLevel(onStr) : undefined;
       const endLine = findBlockEnd(lines, i);
       const bodyLines = lines.slice(i + 1, endLine);
       const { methods } = extractClassMembers(bodyLines, name);
@@ -636,7 +644,7 @@ function parseDart(content: string, filePath: string): FileAnalysis {
 
     // ─── Classes (abstract, sealed, base, final, interface) ─
     const classMatch = trimmed.match(
-      /^(abstract\s+|sealed\s+)?(base\s+|final\s+|interface\s+)?class\s+([\w$]+)(?:<(?:[^<>]|<(?:[^<>]|<(?:[^<>]|<[^<>]*>)*>)*>)*>)?(?:\s+extends\s+([\w$.]+(?:\s*<(?:[^<>]|<(?:[^<>]|<(?:[^<>]|<[^<>]*>)*>)*>)*>)?))?(?:\s+with\s+(.+?))?(?:\s+implements\s+(.+?))?\s*\{/u,
+      /^(abstract\s+|sealed\s+)?(base\s+|final\s+|interface\s+)?class\s+([\w$]+)(?:<(?:[^<>]|<(?:[^<>]|<(?:[^<>]|<[^<>]*>)*>)*>)*>)?(?:\s+extends\s+([\w$.]+(?:\s*<(?:[^<>]|<(?:[^<>]|<(?:[^<>]|<[^<>]*>)*>)*>)*>)?))?(?:\s+with\s+(.+?))?(?:\s+implements\s+(.+?))?\s*\{/u
     );
     if (classMatch) {
       const isAbstract = !!classMatch[1]?.includes('abstract');
@@ -645,12 +653,8 @@ function parseDart(content: string, filePath: string): FileAnalysis {
       const withStr = classMatch[5];
       const implementsStr = classMatch[6];
 
-      const withArr = withStr
-        ? splitTopLevel(withStr)
-        : [];
-      const implementsArr = implementsStr
-        ? splitTopLevel(implementsStr)
-        : [];
+      const withArr = withStr ? splitTopLevel(withStr) : [];
+      const implementsArr = implementsStr ? splitTopLevel(implementsStr) : [];
       const allImplements = [...withArr, ...implementsArr];
 
       const endLine = findBlockEnd(lines, i);
@@ -676,7 +680,7 @@ function parseDart(content: string, filePath: string): FileAnalysis {
 
     // ─── Top-level constants ──────────────────────────
     const constFieldMatch = trimmed.match(
-      /^(final|const|var|late\s+final|late)\s+(?:([\w$<>?,\s]+)\s+)?([\w$]+)\s*=\s*.+;\s*$/u,
+      /^(final|const|var|late\s+final|late)\s+(?:([\w$<>?,\s]+)\s+)?([\w$]+)\s*=\s*.+;\s*$/u
     );
     if (constFieldMatch) {
       const modifier = constFieldMatch[1]!;
@@ -696,7 +700,7 @@ function parseDart(content: string, filePath: string): FileAnalysis {
 
     // ─── Top-level functions ──────────────────────────
     const funcMatch = trimmed.match(
-      /^(?:Future<[^>]*>\s+|Stream<[^>]*>\s+|void\s+|[\w$<>?,\s]+\s+)([\w$]+)\s*\(/u,
+      /^(?:Future<[^>]*>\s+|Stream<[^>]*>\s+|void\s+|[\w$<>?,\s]+\s+)([\w$]+)\s*\(/u
     );
     if (funcMatch) {
       const name = funcMatch[1]!;

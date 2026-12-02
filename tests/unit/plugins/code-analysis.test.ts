@@ -1,5 +1,8 @@
 import { describe, it, expect } from 'vitest';
-import { analyzeCode, createCodeAnalysisPlugin } from '../../../src/plugins/optional/code-analysis.js';
+import {
+  analyzeCode,
+  createCodeAnalysisPlugin,
+} from '../../../src/plugins/optional/code-analysis.js';
 import type { ScanResult, FileAnalysis, CodemapKernel, CodeAnalysis } from '../../../src/types.js';
 import * as nodeFs from 'node:fs';
 import * as nodeOs from 'node:os';
@@ -77,10 +80,7 @@ describe('Code Analysis Plugin', () => {
     });
 
     it('should handle files with no importers', () => {
-      const files = [
-        makeFile('a.ts'),
-        makeFile('b.ts'),
-      ];
+      const files = [makeFile('a.ts'), makeFile('b.ts')];
       const result = makeResult(files);
       const analysis = analyzeCode(result);
 
@@ -125,10 +125,7 @@ describe('Code Analysis Plugin', () => {
     });
 
     it('should not flag entry points as orphans', () => {
-      const files = [
-        makeFile('index.ts'),
-        makeFile('cli.ts'),
-      ];
+      const files = [makeFile('index.ts'), makeFile('cli.ts')];
       const result = makeResult(files);
       const analysis = analyzeCode(result);
 
@@ -137,10 +134,7 @@ describe('Code Analysis Plugin', () => {
     });
 
     it('should not flag barrel index files as orphans', () => {
-      const files = [
-        makeFile('index.ts'),
-        makeFile('utils/index.ts'),
-      ];
+      const files = [makeFile('index.ts'), makeFile('utils/index.ts')];
       const result = makeResult(files);
       const analysis = analyzeCode(result);
 
@@ -219,9 +213,7 @@ describe('Code Analysis Plugin', () => {
     it('should consider re-exports from entry points as used', () => {
       const files = [
         makeFile('index.ts', {
-          exports: [
-            { from: './types.js', names: ['MyType'], isReExport: true },
-          ],
+          exports: [{ from: './types.js', names: ['MyType'], isReExport: true }],
         }),
         makeFile('types.ts', {
           types: [{ name: 'MyType', type: 'string', exported: true }],
@@ -288,11 +280,7 @@ describe('Code Analysis Plugin', () => {
 
   describe('entry point detection', () => {
     it('should detect common entry point filenames', () => {
-      const files = [
-        makeFile('index.ts'),
-        makeFile('cli.ts'),
-        makeFile('utils.ts'),
-      ];
+      const files = [makeFile('index.ts'), makeFile('cli.ts'), makeFile('utils.ts')];
       const result = makeResult(files);
       const analysis = analyzeCode(result);
 
@@ -361,9 +349,7 @@ describe('Code Analysis Plugin', () => {
     it('should detect unused exported classes', () => {
       const files = [
         makeFile('lib.ts', {
-          classes: [
-            { name: 'UnusedClass', methods: [], properties: [], exported: true, loc: 10 },
-          ],
+          classes: [{ name: 'UnusedClass', methods: [], properties: [], exported: true, loc: 10 }],
         }),
       ];
       const result = makeResult(files);
@@ -375,9 +361,7 @@ describe('Code Analysis Plugin', () => {
     it('should detect unused exported interfaces', () => {
       const files = [
         makeFile('lib.ts', {
-          interfaces: [
-            { name: 'UnusedIface', properties: [], exported: true },
-          ],
+          interfaces: [{ name: 'UnusedIface', properties: [], exported: true }],
         }),
       ];
       const result = makeResult(files);
@@ -389,9 +373,7 @@ describe('Code Analysis Plugin', () => {
     it('should detect unused exported enums', () => {
       const files = [
         makeFile('lib.ts', {
-          enums: [
-            { name: 'UnusedEnum', members: ['A', 'B'], exported: true },
-          ],
+          enums: [{ name: 'UnusedEnum', members: ['A', 'B'], exported: true }],
         }),
       ];
       const result = makeResult(files);
@@ -403,9 +385,7 @@ describe('Code Analysis Plugin', () => {
     it('should detect unused exported constants', () => {
       const files = [
         makeFile('lib.ts', {
-          constants: [
-            { name: 'UNUSED_CONST', type: 'string', exported: true },
-          ],
+          constants: [{ name: 'UNUSED_CONST', type: 'string', exported: true }],
         }),
       ];
       const result = makeResult(files);
@@ -417,14 +397,10 @@ describe('Code Analysis Plugin', () => {
     it('should treat re-exports from barrel files as used', () => {
       const files = [
         makeFile('utils/index.ts', {
-          exports: [
-            { from: './helpers.js', names: ['doStuff'], isReExport: true },
-          ],
+          exports: [{ from: './helpers.js', names: ['doStuff'], isReExport: true }],
         }),
         makeFile('utils/helpers.ts', {
-          functions: [
-            { name: 'doStuff', params: [], returnType: 'void', exported: true, loc: 1 },
-          ],
+          functions: [{ name: 'doStuff', params: [], returnType: 'void', exported: true, loc: 1 }],
         }),
       ];
       const result = makeResult(files);
@@ -438,10 +414,24 @@ describe('Code Analysis Plugin', () => {
       const files = [
         makeFile('ui.ts', {
           components: [
-            { name: 'UnusedComp', kind: 'component' as const, params: [], returnType: 'JSX.Element', exported: true, loc: 5 },
+            {
+              name: 'UnusedComp',
+              kind: 'component' as const,
+              params: [],
+              returnType: 'JSX.Element',
+              exported: true,
+              loc: 5,
+            },
           ],
           hooks: [
-            { name: 'useUnused', kind: 'hook' as const, params: [], returnType: 'void', exported: true, loc: 3 },
+            {
+              name: 'useUnused',
+              kind: 'hook' as const,
+              params: [],
+              returnType: 'void',
+              exported: true,
+              loc: 3,
+            },
           ],
         }),
       ];
@@ -456,9 +446,7 @@ describe('Code Analysis Plugin', () => {
     it('should include non-reexport named exports in unused check', () => {
       const files = [
         makeFile('lib.ts', {
-          exports: [
-            { names: ['namedExport'], isReExport: false },
-          ],
+          exports: [{ names: ['namedExport'], isReExport: false }],
         }),
       ];
       const result = makeResult(files);
@@ -513,7 +501,11 @@ describe('Code Analysis Plugin', () => {
     const path = nodePath;
     const os = nodeOs;
 
-    function withTempPkg(pkg: Record<string, unknown>, filePaths: string[], fn: (tmpDir: string) => void): void {
+    function withTempPkg(
+      pkg: Record<string, unknown>,
+      filePaths: string[],
+      fn: (tmpDir: string) => void
+    ): void {
       const tmpDir = fs.mkdtempSync(path.join(os.tmpdir(), 'codemap-test-'));
       try {
         fs.writeFileSync(path.join(tmpDir, 'package.json'), JSON.stringify(pkg));
@@ -564,19 +556,23 @@ describe('Code Analysis Plugin', () => {
     });
 
     it('should detect entry points from package.json exports field (nested)', () => {
-      withTempPkg({
-        exports: {
-          '.': { import: './dist/index.js', require: './dist/index.cjs' },
-          './utils': './dist/utils.mjs',
+      withTempPkg(
+        {
+          exports: {
+            '.': { import: './dist/index.js', require: './dist/index.cjs' },
+            './utils': './dist/utils.mjs',
+          },
         },
-      }, ['index.ts', 'utils.ts'], (tmpDir) => {
-        const files = [makeFile('index.ts'), makeFile('utils.ts')];
-        const result = makeResult(files, { root: tmpDir });
-        const analysis = analyzeCode(result);
+        ['index.ts', 'utils.ts'],
+        (tmpDir) => {
+          const files = [makeFile('index.ts'), makeFile('utils.ts')];
+          const result = makeResult(files, { root: tmpDir });
+          const analysis = analyzeCode(result);
 
-        expect(analysis.entryPoints).toContain('index.ts');
-        expect(analysis.entryPoints).toContain('utils.ts');
-      });
+          expect(analysis.entryPoints).toContain('index.ts');
+          expect(analysis.entryPoints).toContain('utils.ts');
+        }
+      );
     });
 
     it('should handle malformed package.json gracefully', () => {
@@ -611,10 +607,7 @@ describe('Code Analysis Plugin', () => {
 
     it('should attach analysis to result on onScanComplete', async () => {
       const plugin = createCodeAnalysisPlugin();
-      const files = [
-        makeFile('index.ts'),
-        makeFile('utils.ts'),
-      ];
+      const files = [makeFile('index.ts'), makeFile('utils.ts')];
       const result = makeResult(files) as ScanResult & { analysis?: CodeAnalysis };
 
       await plugin.onScanComplete!(result);

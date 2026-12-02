@@ -246,7 +246,9 @@ function parseRuby(content: string, filePath: string): FileAnalysis {
     }
 
     // ─── Include / Extend (mixins) ───────────────────────
-    const includeMatch = trimmed.match(/^include\s+([\w\u0080-\u{10FFFF}]+(?:::[\w\u0080-\u{10FFFF}]+)*)/u);
+    const includeMatch = trimmed.match(
+      /^include\s+([\w\u0080-\u{10FFFF}]+(?:::[\w\u0080-\u{10FFFF}]+)*)/u
+    );
     if (includeMatch) {
       const modName = includeMatch[1]!;
       // If inside a class, track as include; also add as import
@@ -262,7 +264,9 @@ function parseRuby(content: string, filePath: string): FileAnalysis {
       continue;
     }
 
-    const extendMatch = trimmed.match(/^extend\s+([\w\u0080-\u{10FFFF}]+(?:::[\w\u0080-\u{10FFFF}]+)*)/u);
+    const extendMatch = trimmed.match(
+      /^extend\s+([\w\u0080-\u{10FFFF}]+(?:::[\w\u0080-\u{10FFFF}]+)*)/u
+    );
     if (extendMatch) {
       const modName = extendMatch[1]!;
       const currentClass = classStack.length > 0 ? classStack[classStack.length - 1] : undefined;
@@ -287,7 +291,9 @@ function parseRuby(content: string, filePath: string): FileAnalysis {
     }
 
     // ─── Module declaration ──────────────────────────────
-    const moduleMatch = trimmed.match(/^module\s+([\w\u0080-\u{10FFFF}]+(?:::[\w\u0080-\u{10FFFF}]+)*)/u);
+    const moduleMatch = trimmed.match(
+      /^module\s+([\w\u0080-\u{10FFFF}]+(?:::[\w\u0080-\u{10FFFF}]+)*)/u
+    );
     if (moduleMatch) {
       const name = moduleMatch[1]!;
       const endLine = findRubyBlockEnd(events, i);
@@ -306,7 +312,9 @@ function parseRuby(content: string, filePath: string): FileAnalysis {
     }
 
     // ─── Class declaration ───────────────────────────────
-    const classMatch = trimmed.match(/^class\s+([\w\u0080-\u{10FFFF}]+)(?:\s*<\s*([\w\u0080-\u{10FFFF}]+(?:::[\w\u0080-\u{10FFFF}]+)*))?/u);
+    const classMatch = trimmed.match(
+      /^class\s+([\w\u0080-\u{10FFFF}]+)(?:\s*<\s*([\w\u0080-\u{10FFFF}]+(?:::[\w\u0080-\u{10FFFF}]+)*))?/u
+    );
     if (classMatch) {
       const name = classMatch[1]!;
       const extendsName = classMatch[2];
@@ -331,7 +339,10 @@ function parseRuby(content: string, filePath: string): FileAnalysis {
     if (attrMatch) {
       const kind = attrMatch[1]!;
       const namesStr = attrMatch[2]!;
-      const names = namesStr.split(',').map((n) => n.trim().replace(/^:/, '').replace(/\s.*$/, '')).filter(Boolean);
+      const names = namesStr
+        .split(',')
+        .map((n) => n.trim().replace(/^:/, '').replace(/\s.*$/, ''))
+        .filter(Boolean);
       const readonly = kind === 'reader';
 
       const currentClass = classStack.length > 0 ? classStack[classStack.length - 1] : undefined;
@@ -366,7 +377,7 @@ function parseRuby(content: string, filePath: string): FileAnalysis {
     // ─── Method definition ───────────────────────────────
     // `private def name` / `private_class_method def self.name`: visibility for this method only
     const methodMatch = trimmed.match(
-      /^(?:(private|protected|public)(?:_class_method)?\s+)?def\s+(self\.)?([\w\u0080-\u{10FFFF}]+[?!=]?)(?:\s*\((.*)?\))?/u,
+      /^(?:(private|protected|public)(?:_class_method)?\s+)?def\s+(self\.)?([\w\u0080-\u{10FFFF}]+[?!=]?)(?:\s*\((.*)?\))?/u
     );
     if (methodMatch) {
       const isStatic = !!methodMatch[2];

@@ -1,6 +1,11 @@
 import { describe, it, expect } from 'vitest';
 import { createCompactFormatterPlugin } from '../../../src/plugins/core/compact-formatter.js';
-import type { OutputFormatter, ScanResult, CodemapKernel, CodeAnalysis } from '../../../src/types.js';
+import type {
+  OutputFormatter,
+  ScanResult,
+  CodemapKernel,
+  CodeAnalysis,
+} from '../../../src/types.js';
 
 function getFormatter(): OutputFormatter {
   let captured: OutputFormatter | undefined;
@@ -397,9 +402,7 @@ describe('Compact formatter', () => {
           loc: 5,
           estimatedTokens: 20,
           imports: [],
-          exports: [
-            { names: ['Foo', 'Bar'], isReExport: true, from: './foo' },
-          ],
+          exports: [{ names: ['Foo', 'Bar'], isReExport: true, from: './foo' }],
           functions: [],
           classes: [],
           interfaces: [],
@@ -741,9 +744,7 @@ describe('Compact formatter', () => {
           loc: 3,
           estimatedTokens: 10,
           imports: [],
-          exports: [
-            { names: ['LocalExport'], isReExport: true },
-          ],
+          exports: [{ names: ['LocalExport'], isReExport: true }],
           functions: [],
           classes: [],
           interfaces: [],
@@ -836,7 +837,6 @@ describe('Compact formatter', () => {
     expect(structLine).not.toContain('←');
     // No derives bracket on the struct line
     expect(structLine).not.toMatch(/\[.*\]/);
-
   });
 });
 

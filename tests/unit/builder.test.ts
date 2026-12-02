@@ -23,7 +23,9 @@ function makeMockKernel() {
 
   return {
     scan: vi.fn().mockResolvedValue(mockResult),
-    use: vi.fn((plugin: CodemapPlugin) => { plugins.push(plugin); }),
+    use: vi.fn((plugin: CodemapPlugin) => {
+      plugins.push(plugin);
+    }),
     listPlugins: vi.fn(() => [...plugins]),
     registerParser: vi.fn(),
     registerFormatter: vi.fn(),
@@ -165,9 +167,7 @@ describe('CodemapBuilder', () => {
   describe('builder creates valid configuration', () => {
     it('should accumulate ignore patterns', () => {
       const builder = new CodemapBuilder();
-      builder
-        .ignore('*.test.ts')
-        .ignore('*.spec.ts', 'dist/**');
+      builder.ignore('*.test.ts').ignore('*.spec.ts', 'dist/**');
 
       // Verify by accessing the private field through the builder instance
       // We can test this indirectly by confirming chaining works
@@ -251,9 +251,7 @@ describe('CodemapBuilder', () => {
     });
 
     it('should work with ignore patterns', async () => {
-      const builder = new CodemapBuilder()
-        .root('./src')
-        .ignore('node_modules/**', 'dist/**');
+      const builder = new CodemapBuilder().root('./src').ignore('node_modules/**', 'dist/**');
       const result = await builder.scan();
       expect(result).toBeDefined();
     });

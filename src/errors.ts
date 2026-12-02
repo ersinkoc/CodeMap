@@ -23,7 +23,7 @@ export class CodemapError extends Error {
   constructor(
     message: string,
     public readonly code: string,
-    public readonly context?: Record<string, unknown>,
+    public readonly context?: Record<string, unknown>
   ) {
     super(message);
     this.name = 'CodemapError';
@@ -44,7 +44,7 @@ export class ParserError extends CodemapError {
     message: string,
     public readonly filePath: string,
     public readonly language: string,
-    context?: Record<string, unknown>,
+    context?: Record<string, unknown>
   ) {
     super(message, 'PARSER_ERROR', { ...context, filePath, language });
     this.name = 'ParserError';
@@ -78,7 +78,7 @@ export class PluginError extends CodemapError {
   constructor(
     message: string,
     public readonly pluginName: string,
-    context?: Record<string, unknown>,
+    context?: Record<string, unknown>
   ) {
     super(message, 'PLUGIN_ERROR', { ...context, pluginName });
     this.name = 'PluginError';

@@ -29,7 +29,7 @@ import type {
 function resolveImportPath(
   importFrom: string,
   importerPath: string,
-  allPaths: Set<string>,
+  allPaths: Set<string>
 ): string | null {
   // Only handle internal (relative) imports
   if (!importFrom.startsWith('.')) return null;
@@ -42,7 +42,20 @@ function resolveImportPath(
   if (allPaths.has(resolved)) return resolved;
 
   // Try with common extensions
-  const extensions = ['.ts', '.tsx', '.js', '.jsx', '.mjs', '.mts', '.go', '.py', '.rs', '.php', '.java', '.cs'];
+  const extensions = [
+    '.ts',
+    '.tsx',
+    '.js',
+    '.jsx',
+    '.mjs',
+    '.mts',
+    '.go',
+    '.py',
+    '.rs',
+    '.php',
+    '.java',
+    '.cs',
+  ];
   for (const ext of extensions) {
     // Strip .js suffix that TypeScript uses for ESM imports
     const withoutJs = resolved.replace(/\.js$/, '');
@@ -63,7 +76,7 @@ function resolveImportPath(
 
 function buildReverseDeps(
   files: readonly FileAnalysis[],
-  allPaths: Set<string>,
+  allPaths: Set<string>
 ): Record<string, string[]> {
   const reverse: Record<string, string[]> = Object.create(null) as Record<string, string[]>;
 
@@ -90,7 +103,7 @@ function buildReverseDeps(
 
 function findOrphanFiles(
   reverseDeps: Record<string, string[]>,
-  entryPoints: readonly string[],
+  entryPoints: readonly string[]
 ): string[] {
   const entrySet = new Set(entryPoints);
 
@@ -111,14 +124,12 @@ function findOrphanFiles(
 function findUnusedExports(
   files: readonly FileAnalysis[],
   allPaths: Set<string>,
-  entryPoints: readonly string[],
+  entryPoints: readonly string[]
 ): UnusedExport[] {
   const entrySet = new Set(entryPoints);
   // Barrel files (index.ts) that only re-export are excluded from unused analysis
   const barrelFiles = new Set(
-    files
-      .filter((f) => f.path.endsWith('/index.ts') || f.path === 'index.ts')
-      .map((f) => f.path),
+    files.filter((f) => f.path.endsWith('/index.ts') || f.path === 'index.ts').map((f) => f.path)
   );
   // Build a map of all imported names per resolved file
   const importedNames = new Map<string, Set<string>>();
@@ -230,7 +241,7 @@ function findUnusedExports(
 function findCircularDeps(
   _depGraph: Readonly<Record<string, readonly string[]>>,
   allPaths: Set<string>,
-  files: readonly FileAnalysis[],
+  files: readonly FileAnalysis[]
 ): string[][] {
   // Build a resolved dependency graph (import paths → actual file paths)
   const resolvedGraph = new Map<string, Set<string>>();
@@ -275,7 +286,9 @@ function findCircularDeps(
     if (visited.has(start)) continue;
 
     const path: string[] = [start];
-    const iterators: Iterator<string>[] = [(resolvedGraph.get(start) ?? new Set<string>()).values()];
+    const iterators: Iterator<string>[] = [
+      (resolvedGraph.get(start) ?? new Set<string>()).values(),
+    ];
     visited.add(start);
     onStack.add(start);
 
@@ -307,10 +320,7 @@ function detectEntryPoints(rootDir: string, allPaths: Set<string>): string[] {
   const entries: string[] = [];
 
   // Try to find package.json at root (or parent)
-  const candidates = [
-    join(rootDir, 'package.json'),
-    join(rootDir, '..', 'package.json'),
-  ];
+  const candidates = [join(rootDir, 'package.json'), join(rootDir, '..', 'package.json')];
 
   for (const pkgPath of candidates) {
     if (!existsSync(pkgPath)) continue;
@@ -351,7 +361,17 @@ function detectEntryPoints(rootDir: string, allPaths: Set<string>): string[] {
   }
 
   // Also consider common entry point filenames
-  const commonEntries = ['index.ts', 'index.tsx', 'index.js', 'main.ts', 'main.js', 'cli.ts', 'cli.js', 'app.ts', 'app.js'];
+  const commonEntries = [
+    'index.ts',
+    'index.tsx',
+    'index.js',
+    'main.ts',
+    'main.js',
+    'cli.ts',
+    'cli.js',
+    'app.ts',
+    'app.js',
+  ];
   for (const entry of commonEntries) {
     if (allPaths.has(entry) && !entries.includes(entry)) {
       entries.push(entry);
@@ -365,7 +385,7 @@ function addEntryIfExists(
   path: string,
   rootDir: string,
   allPaths: Set<string>,
-  entries: string[],
+  entries: string[]
 ): void {
   // Convert dist/foo.js to src/foo.ts style
   const normalized = path
@@ -384,7 +404,7 @@ function collectExportPaths(
   obj: Record<string, unknown>,
   rootDir: string,
   allPaths: Set<string>,
-  entries: string[],
+  entries: string[]
 ): void {
   for (const value of Object.values(obj)) {
     if (typeof value === 'string') {

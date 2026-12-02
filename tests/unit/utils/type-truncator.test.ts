@@ -9,7 +9,8 @@ describe('type-truncator', () => {
     });
 
     it('should truncate long types', () => {
-      const longType = 'Record<string, Array<{ id: number; name: string; email: string; role: string; createdAt: Date }>>';
+      const longType =
+        'Record<string, Array<{ id: number; name: string; email: string; role: string; createdAt: Date }>>';
       const result = truncateType(longType, 40);
       expect(result.length).toBe(40);
       expect(result).toContain('...');

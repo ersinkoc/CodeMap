@@ -28,12 +28,7 @@
  */
 
 import { resolve } from 'node:path';
-import type {
-  CodemapContext,
-  CodemapPlugin,
-  ScanOptions,
-  ScanResult,
-} from './types.js';
+import type { CodemapContext, CodemapPlugin, ScanOptions, ScanResult } from './types.js';
 import { loadConfig, scanOptionsToConfig } from './config.js';
 import { CodemapBuilder } from './builder.js';
 import { setupKernel } from './kernel.js';
@@ -71,9 +66,7 @@ export function codemap(): CodemapBuilder {
  * @param config - Plugin configuration
  * @returns Plugin instance ready for registration
  */
-export function createPlugin<T = CodemapContext>(
-  config: CodemapPlugin<T>,
-): CodemapPlugin<T> {
+export function createPlugin<T = CodemapContext>(config: CodemapPlugin<T>): CodemapPlugin<T> {
   return config;
 }
 
@@ -119,10 +112,4 @@ export type {
 } from './types.js';
 
 // Re-export error classes
-export {
-  CodemapError,
-  ParserError,
-  ConfigError,
-  PluginError,
-  ScanError,
-} from './errors.js';
+export { CodemapError, ParserError, ConfigError, PluginError, ScanError } from './errors.js';

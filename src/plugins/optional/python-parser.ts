@@ -129,7 +129,7 @@ function parsePythonParams(paramsStr: string): ParamInfo[] {
 function findIndentBlockEnd(
   lines: readonly string[],
   startLine: number,
-  blockIndent: number,
+  blockIndent: number
 ): number {
   let lastNonEmpty = startLine;
 
@@ -215,7 +215,7 @@ function extractClassMethods(
   classStartLine: number,
   classEndLine: number,
   classIndent: number,
-  _allList: Set<string> | null,
+  _allList: Set<string> | null
 ): FunctionInfo[] {
   const methods: FunctionInfo[] = [];
   const methodIndent = classIndent + 4; // Expect methods indented one level deeper
@@ -233,7 +233,7 @@ function extractClassMethods(
 
     // Match def method_name(params) -> ReturnType:
     const methodMatch = trimmed.match(
-      /^(async\s+)?def\s+(\p{XID_Continue}+)\s*\(([^)]*)\)\s*(?:->\s*(.+?))?\s*:/u,
+      /^(async\s+)?def\s+(\p{XID_Continue}+)\s*\(([^)]*)\)\s*(?:->\s*(.+?))?\s*:/u
     );
     if (methodMatch) {
       const name = methodMatch[2]!;
@@ -282,7 +282,7 @@ function extractClassProperties(
   lines: readonly string[],
   classStartLine: number,
   classEndLine: number,
-  classIndent: number,
+  classIndent: number
 ): PropertyInfo[] {
   const properties: PropertyInfo[] = [];
   const seen = new Set<string>();
@@ -413,9 +413,7 @@ function parsePython(content: string, filePath: string): FileAnalysis {
     }
 
     // ─── Classes (top-level only, indent === 0) ───────────
-    const classMatch = trimmed.match(
-      /^class\s+(\p{XID_Continue}+)\s*(?:\(([^)]*)\))?\s*:/u,
-    );
+    const classMatch = trimmed.match(/^class\s+(\p{XID_Continue}+)\s*(?:\(([^)]*)\))?\s*:/u);
     if (classMatch && indent === 0) {
       const name = classMatch[1]!;
       const basesStr = classMatch[2] ?? '';
@@ -449,8 +447,11 @@ function parsePython(content: string, filePath: string): FileAnalysis {
         methods,
         properties,
         exported: isPythonExported(name, allList),
-        abstract: decorators.includes('abstractmethod') ||
-          (basesStr.includes('ABC') || basesStr.includes('ABCMeta')) || undefined,
+        abstract:
+          decorators.includes('abstractmethod') ||
+          basesStr.includes('ABC') ||
+          basesStr.includes('ABCMeta') ||
+          undefined,
         decorators: decorators.length > 0 ? decorators : undefined,
         loc: endLine - i + 1,
       });
@@ -462,7 +463,7 @@ function parsePython(content: string, filePath: string): FileAnalysis {
 
     // ─── Functions (any indent, but not inside a class body) ─────────
     const funcMatch = trimmed.match(
-      /^(async\s+)?def\s+(\p{XID_Continue}+)\s*\(([^)]*)\)\s*(?:->\s*(.+?))?\s*:/u,
+      /^(async\s+)?def\s+(\p{XID_Continue}+)\s*\(([^)]*)\)\s*(?:->\s*(.+?))?\s*:/u
     );
     if (funcMatch) {
       // Check if this line is inside a class body
@@ -470,9 +471,7 @@ function parsePython(content: string, filePath: string): FileAnalysis {
       if (!insideClass) {
         const name = funcMatch[2]!;
         const paramsStr = funcMatch[3] ?? '';
-        const returnType = funcMatch[4]
-          ? truncateType(simplifyType(funcMatch[4].trim()))
-          : 'void';
+        const returnType = funcMatch[4] ? truncateType(simplifyType(funcMatch[4].trim())) : 'void';
         const endLine = findIndentBlockEnd(lines, i, indent);
         const decorators = collectDecorators(lines, i);
 

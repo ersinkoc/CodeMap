@@ -69,7 +69,7 @@ describe('stripComments edge cases', () => {
   });
 
   it('stops Ruby strings at an unterminated line end', () => {
-    const src = ['a = "open', 'b = \'open', 'c = 1 # comment'].join('\n');
+    const src = ['a = "open', "b = 'open", 'c = 1 # comment'].join('\n');
     const out = stripComments(src, 'ruby');
     const lines = out.split('\n');
     expect(lines).toHaveLength(3);

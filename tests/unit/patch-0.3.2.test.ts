@@ -5,7 +5,12 @@
  * - Java enum constants sharing a line are all extracted.
  */
 import { describe, it, expect } from 'vitest';
-import type { CodemapPlugin, CodemapKernel, FileAnalysis, LanguageParser } from '../../src/types.js';
+import type {
+  CodemapPlugin,
+  CodemapKernel,
+  FileAnalysis,
+  LanguageParser,
+} from '../../src/types.js';
 import { joinAllmanBraces } from '../../src/utils/brace-counter.js';
 import { createTypescriptParserPlugin } from '../../src/plugins/core/typescript-parser.js';
 import { createCsharpParserPlugin } from '../../src/plugins/optional/csharp-parser.js';
@@ -18,7 +23,9 @@ import { createDartParserPlugin } from '../../src/plugins/optional/dart-parser.j
 
 function parserOf(factory: () => CodemapPlugin): LanguageParser {
   let captured: LanguageParser | undefined;
-  factory().install({ registerParser: (p: LanguageParser) => (captured = p) } as unknown as CodemapKernel);
+  factory().install({
+    registerParser: (p: LanguageParser) => (captured = p),
+  } as unknown as CodemapKernel);
   return captured!;
 }
 
@@ -39,7 +46,11 @@ function shape(r: FileAnalysis) {
       loc: c.loc,
       methods: c.methods.map(fn),
     })),
-    interfaces: r.interfaces.map((i) => ({ name: i.name, extends: i.extends, methods: (i.methods ?? []).map(fn) })),
+    interfaces: r.interfaces.map((i) => ({
+      name: i.name,
+      extends: i.extends,
+      methods: (i.methods ?? []).map(fn),
+    })),
     structs: (r.structs ?? []).map((s) => ({ name: s.name, methods: s.methods.map(fn) })),
   };
 }
@@ -48,7 +59,12 @@ function shape(r: FileAnalysis) {
  * The multi-line Allman source must give the same structure as the same
  * source with each header on one line (blank lines keep line numbers equal).
  */
-function expectSameAsOneLine(factory: () => CodemapPlugin, file: string, multi: string, oneLine: string): FileAnalysis {
+function expectSameAsOneLine(
+  factory: () => CodemapPlugin,
+  file: string,
+  multi: string,
+  oneLine: string
+): FileAnalysis {
   expect(multi.split('\n')).toHaveLength(oneLine.split('\n').length);
   const parser = parserOf(factory);
   const a = parser.parse(oneLine, file);
@@ -59,13 +75,9 @@ function expectSameAsOneLine(factory: () => CodemapPlugin, file: string, multi: 
 
 describe('0.3.2: joinAllmanBraces joins multi-line headers', () => {
   it('joins every header line into the first one and keeps the line count', () => {
-    expect(joinAllmanBraces(['public class A', '    extends B', '    implements C', '{', '}'])).toEqual([
-      'public class A extends B implements C {',
-      '',
-      '',
-      '',
-      '}',
-    ]);
+    expect(
+      joinAllmanBraces(['public class A', '    extends B', '    implements C', '{', '}'])
+    ).toEqual(['public class A extends B implements C {', '', '', '', '}']);
     expect(joinAllmanBraces(['  void f(', '      int a,', '      int b)', '  {', '  }'])).toEqual([
       '  void f(int a, int b) {',
       '',
@@ -73,12 +85,21 @@ describe('0.3.2: joinAllmanBraces joins multi-line headers', () => {
       '',
       '  }',
     ]);
-    expect(joinAllmanBraces(['class A :', '    IFoo,', '    IBar', '{'])).toEqual(['class A : IFoo, IBar {', '', '', '']);
+    expect(joinAllmanBraces(['class A :', '    IFoo,', '    IBar', '{'])).toEqual([
+      'class A : IFoo, IBar {',
+      '',
+      '',
+      '',
+    ]);
   });
 
   it('does not pull in the previous statement or annotations', () => {
     expect(joinAllmanBraces(['val x = 1', 'fun f()', '{'])).toEqual(['val x = 1', 'fun f() {', '']);
-    expect(joinAllmanBraces(['@Override', 'public void f()', '{'])).toEqual(['@Override', 'public void f() {', '']);
+    expect(joinAllmanBraces(['@Override', 'public void f()', '{'])).toEqual([
+      '@Override',
+      'public void f() {',
+      '',
+    ]);
     expect(joinAllmanBraces(['[HttpGet]', 'public int F(', '    int a)', '{'])).toEqual([
       '[HttpGet]',
       'public int F(int a) {',
@@ -156,7 +177,7 @@ describe('0.3.2: multi-line declaration headers before an Allman brace', () => {
         '',
         '    void save(String id);',
         '}',
-      ].join('\n'),
+      ].join('\n')
     );
     expect(r.classes.map((c) => [c.name, c.extends, c.implements, c.loc])).toEqual([
       ['Shop', 'Base', ['Runnable', 'Closeable'], 17],
@@ -213,7 +234,7 @@ describe('0.3.2: multi-line declaration headers before an Allman brace', () => {
         '        int Total(int a, int b);',
         '    }',
         '}',
-      ].join('\n'),
+      ].join('\n')
     );
     expect(r.classes.map((c) => [c.name, c.implements, c.methods.map((m) => m.name)])).toEqual([
       ['Shop', ['IShop', 'IDisposable'], ['Total']],
@@ -266,9 +287,11 @@ describe('0.3.2: multi-line declaration headers before an Allman brace', () => {
         '',
         '    return $x;',
         '}',
-      ].join('\n'),
+      ].join('\n')
     );
-    expect(r.classes.map((c) => [c.name, c.extends, c.methods.map((m) => m.name)])).toEqual([['Shop', 'Base', ['total']]]);
+    expect(r.classes.map((c) => [c.name, c.extends, c.methods.map((m) => m.name)])).toEqual([
+      ['Shop', 'Base', ['total']],
+    ]);
     expect(r.functions.map((f) => f.name)).toEqual(['helper']);
   });
 
@@ -325,9 +348,11 @@ describe('0.3.2: multi-line declaration headers before an Allman brace', () => {
         '',
         '  save(id: string): void;',
         '}',
-      ].join('\n'),
+      ].join('\n')
     );
-    expect(r.classes.map((c) => [c.name, c.extends, c.methods.map((m) => m.name)])).toEqual([['Shop', 'Base', ['total']]]);
+    expect(r.classes.map((c) => [c.name, c.extends, c.methods.map((m) => m.name)])).toEqual([
+      ['Shop', 'Base', ['total']],
+    ]);
     expect(r.functions.map((f) => f.name)).toEqual(['helper']);
     expect(r.interfaces.map((i) => i.name)).toEqual(['Repo']);
   });
@@ -365,7 +390,7 @@ describe('0.3.2: multi-line declaration headers before an Allman brace', () => {
         '        return a + b',
         '    }',
         '}',
-      ].join('\n'),
+      ].join('\n')
     );
     expect(r.functions).toHaveLength(0);
     expect(r.classes.map((c) => [c.name, c.extends, c.loc, c.methods.map((m) => m.name)])).toEqual([
@@ -404,10 +429,12 @@ describe('0.3.2: multi-line declaration headers before an Allman brace', () => {
         '        return a + b',
         '    }',
         '}',
-      ].join('\n'),
+      ].join('\n')
     );
     expect(r.functions).toHaveLength(0);
-    expect(r.classes.map((c) => [c.name, c.methods.map((m) => m.name)])).toEqual([['Shop', ['total']]]);
+    expect(r.classes.map((c) => [c.name, c.methods.map((m) => m.name)])).toEqual([
+      ['Shop', ['total']],
+    ]);
   });
 
   it('Dart: extends/implements and a trailing-comma parameter list', () => {
@@ -441,10 +468,12 @@ describe('0.3.2: multi-line declaration headers before an Allman brace', () => {
         '    return a + b;',
         '  }',
         '}',
-      ].join('\n'),
+      ].join('\n')
     );
     expect(r.functions).toHaveLength(0);
-    expect(r.classes.map((c) => [c.name, c.extends, c.methods.map((m) => m.name)])).toEqual([['Shop', 'Base', ['total']]]);
+    expect(r.classes.map((c) => [c.name, c.extends, c.methods.map((m) => m.name)])).toEqual([
+      ['Shop', 'Base', ['total']],
+    ]);
   });
 
   it('Rust: impl ... for on two lines, and a where clause', () => {
@@ -496,10 +525,12 @@ describe('0.3.2: multi-line declaration headers before an Allman brace', () => {
         '',
         '    a + b',
         '}',
-      ].join('\n'),
+      ].join('\n')
     );
     expect(r.functions.map((f) => f.name)).toEqual(['total']);
-    expect(r.structs!.map((s) => [s.name, s.methods.map((m) => m.name)])).toEqual([['Shop', ['count']]]);
+    expect(r.structs!.map((s) => [s.name, s.methods.map((m) => m.name)])).toEqual([
+      ['Shop', ['count']],
+    ]);
   });
 });
 
@@ -507,9 +538,9 @@ describe('0.3.2: Java enum constants on one line', () => {
   const parse = (code: string) => parserOf(createJavaParserPlugin).parse(code, 'E.java');
 
   it('enum declared on a single line', () => {
-    expect(parse('public enum Color { RED, GREEN, BLUE }').enums.map((e) => [e.name, e.members])).toEqual([
-      ['Color', ['RED', 'GREEN', 'BLUE']],
-    ]);
+    expect(
+      parse('public enum Color { RED, GREEN, BLUE }').enums.map((e) => [e.name, e.members])
+    ).toEqual([['Color', ['RED', 'GREEN', 'BLUE']]]);
   });
 
   it('several constants on one line, with arguments, bodies and members after `;`', () => {
@@ -528,7 +559,7 @@ describe('0.3.2: Java enum constants on one line', () => {
         '}',
         'enum Planet { Mercury, Venus, }',
         'enum Empty { ; void f() {} }',
-      ].join('\n'),
+      ].join('\n')
     );
     expect(r.enums.map((e) => [e.name, e.members])).toEqual([
       ['Size', ['SMALL', 'MEDIUM', 'LARGE']],

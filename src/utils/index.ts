@@ -16,12 +16,7 @@ export {
 } from './brace-counter.js';
 export type { BraceState } from './brace-counter.js';
 export { truncateType, simplifyType, cleanReturnType, splitTopLevel } from './type-truncator.js';
-export {
-  globToRegex,
-  matchGlob,
-  shouldIgnore,
-  DEFAULT_IGNORE_PATTERNS,
-} from './glob-matcher.js';
+export { globToRegex, matchGlob, shouldIgnore, DEFAULT_IGNORE_PATTERNS } from './glob-matcher.js';
 export {
   isGitAvailable,
   isGitRepo,

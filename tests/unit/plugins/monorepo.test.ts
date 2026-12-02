@@ -54,7 +54,7 @@ describe('Monorepo Plugin', () => {
     // Create root package.json with workspaces
     fs.writeFileSync(
       path.join(dir, 'package.json'),
-      JSON.stringify({ name: 'root', workspaces: ['packages/*'] }),
+      JSON.stringify({ name: 'root', workspaces: ['packages/*'] })
     );
 
     const result = detectWorkspaces(dir);
@@ -66,10 +66,7 @@ describe('Monorepo Plugin', () => {
 
   it('should return empty array when package.json has no workspaces field', () => {
     const dir = makeTempDir();
-    fs.writeFileSync(
-      path.join(dir, 'package.json'),
-      JSON.stringify({ name: 'simple-project' }),
-    );
+    fs.writeFileSync(path.join(dir, 'package.json'), JSON.stringify({ name: 'simple-project' }));
     const result = detectWorkspaces(dir);
     expect(result).toEqual([]);
   });
@@ -91,10 +88,7 @@ describe('Monorepo Plugin', () => {
     fs.writeFileSync(path.join(pkgBDir, 'package.json'), '{"name": "pkg-b"}');
 
     // Create pnpm-workspace.yaml
-    fs.writeFileSync(
-      path.join(dir, 'pnpm-workspace.yaml'),
-      'packages:\n  - packages/*\n',
-    );
+    fs.writeFileSync(path.join(dir, 'pnpm-workspace.yaml'), 'packages:\n  - packages/*\n');
 
     const result = detectWorkspaces(dir);
     expect(result.length).toBeGreaterThanOrEqual(1);
@@ -115,7 +109,7 @@ describe('Monorepo Plugin', () => {
     fs.writeFileSync(path.join(dir, 'turbo.json'), '{}');
     fs.writeFileSync(
       path.join(dir, 'package.json'),
-      JSON.stringify({ name: 'root', workspaces: ['apps/*'] }),
+      JSON.stringify({ name: 'root', workspaces: ['apps/*'] })
     );
 
     const result = detectWorkspaces(dir);
@@ -132,7 +126,7 @@ describe('Monorepo Plugin', () => {
 
     fs.writeFileSync(
       path.join(dir, 'package.json'),
-      JSON.stringify({ name: 'root', workspaces: { packages: ['libs/*'] } }),
+      JSON.stringify({ name: 'root', workspaces: { packages: ['libs/*'] } })
     );
 
     const result = detectWorkspaces(dir);
@@ -148,7 +142,7 @@ describe('Monorepo Plugin', () => {
 
     fs.writeFileSync(
       path.join(dir, 'package.json'),
-      JSON.stringify({ name: 'root', workspaces: ['my-package'] }),
+      JSON.stringify({ name: 'root', workspaces: ['my-package'] })
     );
 
     const result = detectWorkspaces(dir);
@@ -172,7 +166,7 @@ describe('Monorepo Plugin', () => {
     fs.writeFileSync(path.join(pkgDir, 'package.json'), '{"name": "a"}');
     fs.writeFileSync(
       path.join(dir, 'package.json'),
-      JSON.stringify({ name: 'root', workspaces: ['packages/*'] }),
+      JSON.stringify({ name: 'root', workspaces: ['packages/*'] })
     );
 
     fs.writeFileSync(path.join(pkgDir, 'index.ts'), 'export const a = 1;');
@@ -180,12 +174,48 @@ describe('Monorepo Plugin', () => {
       root: dir,
       timestamp: 't',
       files: [
-        { path: 'packages/a/index.ts', language: 'typescript', loc: 1, estimatedTokens: 5, imports: [{ from: 'lodash', names: ['map'], kind: 'external' }, { from: './x', names: ['x'], kind: 'internal' }], exports: [], functions: [], classes: [], interfaces: [], types: [], enums: [], constants: [] },
-        { path: 'tools/b.ts', language: 'typescript', loc: 2, estimatedTokens: 7, imports: [], exports: [], functions: [], classes: [], interfaces: [], types: [], enums: [], constants: [] },
+        {
+          path: 'packages/a/index.ts',
+          language: 'typescript',
+          loc: 1,
+          estimatedTokens: 5,
+          imports: [
+            { from: 'lodash', names: ['map'], kind: 'external' },
+            { from: './x', names: ['x'], kind: 'internal' },
+          ],
+          exports: [],
+          functions: [],
+          classes: [],
+          interfaces: [],
+          types: [],
+          enums: [],
+          constants: [],
+        },
+        {
+          path: 'tools/b.ts',
+          language: 'typescript',
+          loc: 2,
+          estimatedTokens: 7,
+          imports: [],
+          exports: [],
+          functions: [],
+          classes: [],
+          interfaces: [],
+          types: [],
+          enums: [],
+          constants: [],
+        },
       ],
       dependencyGraph: {},
       externalDeps: {},
-      stats: { fileCount: 2, totalLoc: 3, totalTokens: 12, languageBreakdown: {}, scanDurationMs: 1, incremental: false },
+      stats: {
+        fileCount: 2,
+        totalLoc: 3,
+        totalTokens: 12,
+        languageBreakdown: {},
+        scanDurationMs: 1,
+        incremental: false,
+      },
     };
 
     await plugin.onScanComplete!(result);
@@ -207,10 +237,7 @@ describe('Monorepo Plugin', () => {
     fs.mkdirSync(pkgDir, { recursive: true });
     fs.writeFileSync(path.join(pkgDir, 'package.json'), '{"name": "foo"}');
 
-    fs.writeFileSync(
-      path.join(dir, 'pnpm-workspace.yaml'),
-      "packages:\n  - 'packages/*'\n",
-    );
+    fs.writeFileSync(path.join(dir, 'pnpm-workspace.yaml'), "packages:\n  - 'packages/*'\n");
 
     const result = detectWorkspaces(dir);
     expect(result.length).toBeGreaterThanOrEqual(1);
@@ -225,7 +252,7 @@ describe('Monorepo Plugin', () => {
 
     fs.writeFileSync(
       path.join(dir, 'pnpm-workspace.yaml'),
-      'packages:\n  - packages/*\nother_section:\n  - something\n',
+      'packages:\n  - packages/*\nother_section:\n  - something\n'
     );
 
     const result = detectWorkspaces(dir);
@@ -237,7 +264,7 @@ describe('Monorepo Plugin', () => {
 
     fs.writeFileSync(
       path.join(dir, 'package.json'),
-      JSON.stringify({ name: 'root', workspaces: ['nonexistent-pkg'] }),
+      JSON.stringify({ name: 'root', workspaces: ['nonexistent-pkg'] })
     );
 
     const result = detectWorkspaces(dir);
@@ -256,7 +283,7 @@ describe('Monorepo Plugin', () => {
     try {
       fs.symlinkSync(
         path.join(dir, 'packages', 'nonexistent-target'),
-        path.join(dir, 'packages', 'broken-link'),
+        path.join(dir, 'packages', 'broken-link')
       );
     } catch {
       // symlinks may not be supported; skip test silently
@@ -264,7 +291,7 @@ describe('Monorepo Plugin', () => {
 
     fs.writeFileSync(
       path.join(dir, 'package.json'),
-      JSON.stringify({ name: 'root', workspaces: ['packages/*'] }),
+      JSON.stringify({ name: 'root', workspaces: ['packages/*'] })
     );
 
     const result = detectWorkspaces(dir);
@@ -282,7 +309,7 @@ describe('Monorepo Plugin', () => {
 
     fs.writeFileSync(
       path.join(dir, 'package.json'),
-      JSON.stringify({ name: 'root', workspaces: ['*'] }),
+      JSON.stringify({ name: 'root', workspaces: ['*'] })
     );
 
     const result = detectWorkspaces(dir);

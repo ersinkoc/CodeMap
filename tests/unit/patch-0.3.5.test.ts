@@ -21,12 +21,19 @@ import { createDartParserPlugin } from '../../src/plugins/optional/dart-parser.j
 
 function parserOf(factory: () => CodemapPlugin): LanguageParser {
   let captured: LanguageParser | undefined;
-  factory().install({ registerParser: (p: LanguageParser) => (captured = p) } as unknown as CodemapKernel);
+  factory().install({
+    registerParser: (p: LanguageParser) => (captured = p),
+  } as unknown as CodemapKernel);
   return captured!;
 }
 
 /** `name:type` (plus `?` when optional) of the first method of the first class. */
-function methodParams(factory: () => CodemapPlugin, file: string, language: string, src: string): string[] {
+function methodParams(
+  factory: () => CodemapPlugin,
+  file: string,
+  language: string,
+  src: string
+): string[] {
   // The kernel strips comments and blanks string literals before parsing
   const r = parserOf(factory).parse(stripComments(src, language), file);
   return r.classes[0]!.methods[0]!.params.map((p) => `${p.name}:${p.type}${p.optional ? '?' : ''}`);
@@ -45,7 +52,7 @@ describe('0.3.5: function-typed parameters keep the rest of the list', () => {
         '  h(cb: (v: string) => void, k: number): void;',
         '}',
       ].join('\n'),
-      'a.ts',
+      'a.ts'
     );
     const show = (ps: readonly { name: string; type: string; optional?: boolean | undefined }[]) =>
       ps.map((p) => `${p.name}:${p.type}${p.optional ? '?' : ''}`);
@@ -53,23 +60,36 @@ describe('0.3.5: function-typed parameters keep the rest of the list', () => {
     const [m, ctor] = r.classes[0]!.methods;
     expect(show(m!.params)).toEqual(['cb:() => void', 'y:unknown?']);
     expect(show(ctor!.params)).toEqual(['fn:(x: number) => string', 'z:string']);
-    expect(show(r.interfaces[0]!.methods![0]!.params)).toEqual(['cb:(v: string) => void', 'k:number']);
+    expect(show(r.interfaces[0]!.methods![0]!.params)).toEqual([
+      'cb:(v: string) => void',
+      'k:number',
+    ]);
   });
 
   it('TypeScript generic constraints with function types before the list', () => {
     const r = parserOf(createTypescriptParserPlugin).parse(
       'export function g<T extends (x: number) => void>(fn: T, n: number): T {\n  return fn;\n}\n',
-      'a.ts',
+      'a.ts'
     );
     expect(r.functions[0]!.params.map((p) => `${p.name}:${p.type}`)).toEqual(['fn:T', 'n:number']);
   });
 
   it('Kotlin and Swift', () => {
     expect(
-      methodParams(createKotlinParserPlugin, 'a.kt', 'kotlin', 'class A {\n  fun m(f: (Int, String) -> Unit, s: String = "a, b", n: Int) {}\n}'),
+      methodParams(
+        createKotlinParserPlugin,
+        'a.kt',
+        'kotlin',
+        'class A {\n  fun m(f: (Int, String) -> Unit, s: String = "a, b", n: Int) {}\n}'
+      )
     ).toEqual(['f:(Int, String) -> Unit', 's:String', 'n:Int']);
     expect(
-      methodParams(createSwiftParserPlugin, 'a.swift', 'swift', 'class A {\n  func m(f: (Int, String) -> Void, s: String = "a, b", n: Int) {}\n}'),
+      methodParams(
+        createSwiftParserPlugin,
+        'a.swift',
+        'swift',
+        'class A {\n  func m(f: (Int, String) -> Void, s: String = "a, b", n: Int) {}\n}'
+      )
     ).toEqual(['f:(Int, String) -> Void', 's:String', 'n:Int']);
   });
 });
@@ -86,8 +106,8 @@ describe('0.3.5: C# parameters', () => {
           '  public void M([FromBody] Dictionary<string, int> map, int[] xs, Func<int, string> f, (int x, string y) pair,',
           '      ref int r, params object[] rest, string s = "a, b", int n = 5) {}',
           '}',
-        ].join('\n'),
-      ),
+        ].join('\n')
+      )
     ).toEqual([
       'map:Dictionary<string, int>',
       'xs:int[]',
@@ -108,8 +128,8 @@ describe('0.3.5: Java and Dart parameters', () => {
         createJavaParserPlugin,
         'A.java',
         'java',
-        'public class A {\n  public void m(final List<? extends T> l, @Size(max = 5) String s, Object... rest) {}\n}',
-      ),
+        'public class A {\n  public void m(final List<? extends T> l, @Size(max = 5) String s, Object... rest) {}\n}'
+      )
     ).toEqual(['l:List<? extends T>', 's:String', '...rest:Object[]']);
   });
 
@@ -119,8 +139,8 @@ describe('0.3.5: Java and Dart parameters', () => {
         createDartParserPlugin,
         'a.dart',
         'dart',
-        'class A {\n  void m(Map<String, int> m, {String s = "a, b", required int n, int k = 1}) {}\n}',
-      ),
+        'class A {\n  void m(Map<String, int> m, {String s = "a, b", required int n, int k = 1}) {}\n}'
+      )
     ).toEqual(['m:Map<String, int>', 's:String?', 'n:int', 'k:int?']);
   });
 });
@@ -148,7 +168,7 @@ describe('0.3.5: TypeScript function bodies and signatures', () => {
         '  n(): void {}',
         '}',
       ].join('\n'),
-      'a.ts',
+      'a.ts'
     );
     expect(r.functions.map((f) => [f.name, f.loc, f.returnType])).toEqual([
       ['a', 4, 'void'],
@@ -174,7 +194,7 @@ describe('0.3.5: TypeScript function bodies and signatures', () => {
         '  }',
         '}',
       ].join('\n'),
-      'a.ts',
+      'a.ts'
     );
     expect(r.classes[0]!.methods.map((m) => m.name)).toEqual(['start']);
   });
@@ -190,7 +210,7 @@ describe('0.3.5: TypeScript function bodies and signatures', () => {
         '  return fn as never;',
         '}',
       ].join('\n'),
-      'a.ts',
+      'a.ts'
     );
     const f = r.functions[0]!;
     expect([f.name, f.params.map((p) => p.name), f.returnType, f.loc]).toEqual([
@@ -209,8 +229,8 @@ describe('0.3.5: Dart records, annotations and stray tokens', () => {
         createDartParserPlugin,
         'a.dart',
         'dart',
-        "class A {\n  void m((int, String) pair, @Deprecated('x') int a, ?) {}\n}",
-      ),
+        "class A {\n  void m((int, String) pair, @Deprecated('x') int a, ?) {}\n}"
+      )
     ).toEqual(['pair:(int, String)', 'a:int']);
   });
 });

@@ -1,5 +1,8 @@
 import { describe, it, expect, afterEach } from 'vitest';
-import { createClaudeMdPlugin, injectIntoClaudeMd } from '../../../src/plugins/optional/claude-md.js';
+import {
+  createClaudeMdPlugin,
+  injectIntoClaudeMd,
+} from '../../../src/plugins/optional/claude-md.js';
 import fs from 'node:fs';
 import os from 'node:os';
 import path from 'node:path';

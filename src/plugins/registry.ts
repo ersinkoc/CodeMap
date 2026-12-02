@@ -88,9 +88,7 @@ export function autoDetectPlugins(extensions: Set<string>): CodemapPlugin[] {
 /**
  * Get formatter plugins based on requested formats.
  */
-export function getFormatterPlugins(
-  formats: readonly string[],
-): CodemapPlugin[] {
+export function getFormatterPlugins(formats: readonly string[]): CodemapPlugin[] {
   const plugins: CodemapPlugin[] = [];
 
   for (const format of formats) {
@@ -136,8 +134,4 @@ export function getFeaturePlugins(config: {
   return plugins;
 }
 
-export {
-  createGitHooksPlugin,
-  createClaudeMdPlugin,
-  createCodeAnalysisPlugin,
-};
+export { createGitHooksPlugin, createClaudeMdPlugin, createCodeAnalysisPlugin };

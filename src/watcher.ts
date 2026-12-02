@@ -11,11 +11,7 @@ import { watch, statSync, type FSWatcher } from 'node:fs';
 import { relative } from 'node:path';
 import { shouldIgnore, DEFAULT_IGNORE_PATTERNS } from './utils/glob-matcher.js';
 import { readIgnorePatterns, walkSourceFiles } from './scanner.js';
-import type {
-  CodemapConfig,
-  CodemapWatcher,
-  WatchEvent,
-} from './types.js';
+import type { CodemapConfig, CodemapWatcher, WatchEvent } from './types.js';
 import type { Kernel } from './kernel.js';
 
 /** Polling interval used when `watch.polling` is set without `watch.interval`. */
@@ -50,7 +46,7 @@ type WatchErrorListener = (error: Error) => void;
 export function createFileWatcher(
   kernel: Kernel,
   config: CodemapConfig,
-  debounceMs: number = 300,
+  debounceMs: number = 300
 ): CodemapWatcher {
   const changeListeners: Set<WatchChangeListener> = new Set();
   const errorListeners: Set<WatchErrorListener> = new Set();
@@ -70,7 +66,8 @@ export function createFileWatcher(
     ...(config.ignore ?? []),
   ];
   const outputRel = relative(config.root, config.output).replace(/\\/g, '/');
-  const outputInsideRoot = outputRel !== '' && !outputRel.startsWith('..') && !/^[A-Za-z]:|^\//.test(outputRel);
+  const outputInsideRoot =
+    outputRel !== '' && !outputRel.startsWith('..') && !/^[A-Za-z]:|^\//.test(outputRel);
 
   function isRelevant(filename: string): boolean {
     const rel = filename.replace(/\\/g, '/');
@@ -191,15 +188,11 @@ export function createFileWatcher(
     }, interval);
   } else {
     try {
-      const fsWatcher = watch(
-        config.root,
-        { recursive: true },
-        (_eventType, filename) => {
-          if (filename) {
-            scheduleRegen(filename);
-          }
-        },
-      );
+      const fsWatcher = watch(config.root, { recursive: true }, (_eventType, filename) => {
+        if (filename) {
+          scheduleRegen(filename);
+        }
+      });
 
       fsWatcher.on('error', (err) => {
         for (const listener of errorListeners) {

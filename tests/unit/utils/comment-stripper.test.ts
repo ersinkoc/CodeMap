@@ -182,14 +182,14 @@ code_after`;
       expect(result).toContain('let x =');
     });
 
-    it('should strip char literals like \'x\'', () => {
+    it("should strip char literals like 'x'", () => {
       const result = stripComments("let c = 'x';", 'rust');
       expect(result).toContain('let c =');
       // The char literal content should be replaced with spaces
       expect(result).not.toContain("'x'");
     });
 
-    it('should preserve lifetime params like \'a', () => {
+    it("should preserve lifetime params like 'a", () => {
       const result = stripComments("fn foo<'a>(x: &'a str) {}", 'rust');
       expect(result).toContain("'a");
     });
@@ -387,10 +387,12 @@ describe('stripComments: Ruby heredocs and literals', () => {
   };
 
   it('blanks heredoc bodies (<<~, <<-, <<ID, quoted, several per line, CRLF)', () => {
-    expect(strip('x = <<~EOS\n  def a\n  EOS\ny = 1\n')).toBe('x = <<~EOS\n       \n     \ny = 1\n');
+    expect(strip('x = <<~EOS\n  def a\n  EOS\ny = 1\n')).toBe(
+      'x = <<~EOS\n       \n     \ny = 1\n'
+    );
     expect(strip('x = <<EOS\n  EOS\nend\nEOS\nz')).toBe('x = <<EOS\n     \n   \n   \nz');
-    const two = strip("f(<<~'A', <<~\"B\")\n  if\nA\n  do\nB\ndef z\n");
-    expect(two).toBe("f(<<~'A', <<~\"B\")\n    \n \n    \n \ndef z\n");
+    const two = strip('f(<<~\'A\', <<~"B")\n  if\nA\n  do\nB\ndef z\n');
+    expect(two).toBe('f(<<~\'A\', <<~"B")\n    \n \n    \n \ndef z\n');
     expect(strip('x = <<~EOS\r\n  end\r\nEOS\r\ndef z\r\n')).toContain('def z');
   });
 
@@ -400,7 +402,15 @@ describe('stripComments: Ruby heredocs and literals', () => {
   });
 
   it('blanks regex and %-literals but not division or modulo', () => {
-    for (const lit of ['/^end$/', '/a\\/b/i', '/#{x / 2} end/', '%r{do "x}', '%w(a (end) b)', '%Q{#{x} end}', '%i[do if]']) {
+    for (const lit of [
+      '/^end$/',
+      '/a\\/b/i',
+      '/#{x / 2} end/',
+      '%r{do "x}',
+      '%w(a (end) b)',
+      '%Q{#{x} end}',
+      '%i[do if]',
+    ]) {
       expect(strip(`x = ${lit}; y`)).toBe(`x = ${' '.repeat(lit.length)}; y`);
     }
     expect(strip('s.split /,end/')).toBe('s.split       ');

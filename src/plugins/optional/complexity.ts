@@ -12,8 +12,19 @@ import type { CodemapPlugin, ScanResult, FileAnalysis } from '../../types.js';
 
 /** Keywords that increase cyclomatic complexity */
 const COMPLEXITY_KEYWORDS = [
-  'if', 'else', 'switch', 'case', 'for', 'while', 'do',
-  'catch', 'throw', '&&', '||', '??', '?',
+  'if',
+  'else',
+  'switch',
+  'case',
+  'for',
+  'while',
+  'do',
+  'catch',
+  'throw',
+  '&&',
+  '||',
+  '??',
+  '?',
 ];
 
 /**

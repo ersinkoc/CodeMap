@@ -42,7 +42,7 @@ describe('scan() output', () => {
     const d = mk();
     write(
       join(d, 'a.ts'),
-      "import x from 'constructor';\nimport { y } from 'toString';\nimport z from '__proto__';\nexport const a = 1;\n",
+      "import x from 'constructor';\nimport { y } from 'toString';\nimport z from '__proto__';\nexport const a = 1;\n"
     );
     const r = await scan(d);
     expect(Object.keys(r.externalDeps).sort()).toEqual(['__proto__', 'constructor', 'toString']);
@@ -174,21 +174,46 @@ describe('ignore patterns', () => {
 
   it('rebases project patterns with a middle slash onto the scan root', async () => {
     const d = mk();
-    for (const f of ['generated/a.ts', 'feature/generated/b.ts', 'feature/c.ts', 'gen/keep.ts', 'gen/drop.ts', 'deep/tmp/t.ts']) {
+    for (const f of [
+      'generated/a.ts',
+      'feature/generated/b.ts',
+      'feature/c.ts',
+      'gen/keep.ts',
+      'gen/drop.ts',
+      'deep/tmp/t.ts',
+    ]) {
       write(join(d, 'src', f), 'export const x = 1;\n');
     }
-    write(join(d, '.codemapignore'), 'src/generated\nsrc/gen/*.ts\n!src/gen/keep.ts\nsrc/**/tmp\nlib/x\n');
-    expect(readIgnorePatterns(join(d, 'src'), d)).toEqual(['/generated', '/gen/*.ts', '!/gen/keep.ts', '/**/tmp']);
+    write(
+      join(d, '.codemapignore'),
+      'src/generated\nsrc/gen/*.ts\n!src/gen/keep.ts\nsrc/**/tmp\nlib/x\n'
+    );
+    expect(readIgnorePatterns(join(d, 'src'), d)).toEqual([
+      '/generated',
+      '/gen/*.ts',
+      '!/gen/keep.ts',
+      '/**/tmp',
+    ]);
     // Deeper roots: globbed parent segments, `**`, trailing `/`; patterns naming the root or a parent are dropped
     write(join(d, 'packages', 'app', '.keep'), '');
-    write(join(d, '.codemapignore'), '/packages\n/packages/app\npackages/*/gen/\n**/out\npackages/web/x\n');
+    write(
+      join(d, '.codemapignore'),
+      '/packages\n/packages/app\npackages/*/gen/\n**/out\npackages/web/x\n'
+    );
     expect(readIgnorePatterns(join(d, 'packages', 'app'), d)).toEqual(['/gen/', '/**/out']);
-    write(join(d, '.codemapignore'), 'src/generated\nsrc/gen/*.ts\n!src/gen/keep.ts\nsrc/**/tmp\nlib/x\n');
+    write(
+      join(d, '.codemapignore'),
+      'src/generated\nsrc/gen/*.ts\n!src/gen/keep.ts\nsrc/**/tmp\nlib/x\n'
+    );
     const old = process.cwd();
     process.chdir(d);
     try {
       const r = await scan('./src');
-      expect(r.files.map((f) => f.path)).toEqual(['feature/c.ts', 'feature/generated/b.ts', 'gen/keep.ts']);
+      expect(r.files.map((f) => f.path)).toEqual([
+        'feature/c.ts',
+        'feature/generated/b.ts',
+        'gen/keep.ts',
+      ]);
     } finally {
       process.chdir(old);
     }
@@ -220,7 +245,14 @@ describe('circular dependency detection', () => {
       files,
       dependencyGraph: {},
       externalDeps: {},
-      stats: { fileCount: files.length, totalLoc: 0, totalTokens: 0, languageBreakdown: {}, scanDurationMs: 0, incremental: false },
+      stats: {
+        fileCount: files.length,
+        totalLoc: 0,
+        totalTokens: 0,
+        languageBreakdown: {},
+        scanDurationMs: 0,
+        incremental: false,
+      },
     };
   }
 
@@ -240,7 +272,8 @@ describe('circular dependency detection', () => {
   it('handles a 20 000-file import chain without stack overflow', () => {
     const N = 20000;
     const files: FileAnalysis[] = [];
-    for (let i = 0; i < N; i++) files.push(file(`f${i}.ts`, i + 1 < N ? [`./f${i + 1}`] : ['./f0']));
+    for (let i = 0; i < N; i++)
+      files.push(file(`f${i}.ts`, i + 1 < N ? [`./f${i + 1}`] : ['./f0']));
     const analysis = analyzeCode(result(files));
     expect(analysis.circularDeps).toHaveLength(1);
     expect(analysis.circularDeps[0]).toHaveLength(N + 1);

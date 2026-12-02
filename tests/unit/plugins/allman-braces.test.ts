@@ -3,7 +3,12 @@
  * next line (Allman style) must parse exactly like same-line braces.
  */
 import { describe, it, expect } from 'vitest';
-import type { CodemapPlugin, CodemapKernel, FileAnalysis, LanguageParser } from '../../../src/types.js';
+import type {
+  CodemapPlugin,
+  CodemapKernel,
+  FileAnalysis,
+  LanguageParser,
+} from '../../../src/types.js';
 import { joinAllmanBraces } from '../../../src/utils/brace-counter.js';
 import { createTypescriptParserPlugin } from '../../../src/plugins/core/typescript-parser.js';
 import { createCsharpParserPlugin } from '../../../src/plugins/optional/csharp-parser.js';
@@ -16,12 +21,19 @@ import { createDartParserPlugin } from '../../../src/plugins/optional/dart-parse
 
 function parserOf(factory: () => CodemapPlugin): LanguageParser {
   let captured: LanguageParser | undefined;
-  factory().install({ registerParser: (p: LanguageParser) => (captured = p) } as unknown as CodemapKernel);
+  factory().install({
+    registerParser: (p: LanguageParser) => (captured = p),
+  } as unknown as CodemapKernel);
   return captured!;
 }
 
 /** Same source in K&R and Allman style must produce the same structure (minus loc). */
-function expectSameStructure(parser: LanguageParser, knr: string, allman: string, file: string): FileAnalysis {
+function expectSameStructure(
+  parser: LanguageParser,
+  knr: string,
+  allman: string,
+  file: string
+): FileAnalysis {
   const a = parser.parse(knr, file);
   const b = parser.parse(allman, file);
   const shape = (r: FileAnalysis) => ({
@@ -55,7 +67,7 @@ describe('Allman-style braces', () => {
   it('Java: class and methods', () => {
     const r = parserOf(createJavaParserPlugin).parse(
       'public class A\n{\n  public int f()\n  {\n    return 1;\n  }\n}',
-      'A.java',
+      'A.java'
     );
     expect(r.classes).toHaveLength(1);
     expect(r.classes[0]!.name).toBe('A');
@@ -67,16 +79,18 @@ describe('Allman-style braces', () => {
   it('Java: interface and enum', () => {
     const r = parserOf(createJavaParserPlugin).parse(
       'public interface I\n{\n  int f();\n}\npublic enum E\n{\n  A,\n  B\n}',
-      'I.java',
+      'I.java'
     );
-    expect(r.interfaces.map((i) => [i.name, (i.methods ?? []).map((m) => m.name)])).toEqual([['I', ['f']]]);
+    expect(r.interfaces.map((i) => [i.name, (i.methods ?? []).map((m) => m.name)])).toEqual([
+      ['I', ['f']],
+    ]);
     expect(r.enums.map((e) => [e.name, e.members])).toEqual([['E', ['A', 'B']]]);
   });
 
   it('C#: namespace, class and method', () => {
     const r = parserOf(createCsharpParserPlugin).parse(
       'namespace App\n{\n  public class A\n  {\n    public int F()\n    {\n      return 1;\n    }\n  }\n}',
-      'A.cs',
+      'A.cs'
     );
     expect(r.classes.map((c) => [c.name, c.methods.map((m) => m.name)])).toEqual([['A', ['F']]]);
   });
@@ -86,14 +100,14 @@ describe('Allman-style braces', () => {
       parserOf(createCsharpParserPlugin),
       'public interface IRepo {\n  int Count();\n}\npublic class Repo : IRepo {\n  public int Count() {\n    return 0;\n  }\n}',
       'public interface IRepo\n{\n  int Count();\n}\npublic class Repo : IRepo\n{\n  public int Count()\n  {\n    return 0;\n  }\n}',
-      'Repo.cs',
+      'Repo.cs'
     );
   });
 
   it('PHP: class and method', () => {
     const r = parserOf(createPhpParserPlugin).parse(
       '<?php\nclass A\n{\n  public function f(): int\n  {\n    return 1;\n  }\n}',
-      'A.php',
+      'A.php'
     );
     expect(r.classes.map((c) => [c.name, c.methods.map((m) => [m.name, m.returnType])])).toEqual([
       ['A', [['f', 'int']]],
@@ -106,7 +120,7 @@ describe('Allman-style braces', () => {
       parserOf(createTypescriptParserPlugin),
       'export class A {\n  f(): number {\n    return 1;\n  }\n}\nexport interface I {\n  x: number;\n}\nexport function g(): void {\n}',
       'export class A\n{\n  f(): number\n  {\n    return 1;\n  }\n}\nexport interface I\n{\n  x: number;\n}\nexport function g(): void\n{\n}',
-      'a.ts',
+      'a.ts'
     );
     expect(b.classes[0]!.methods.map((m) => m.name)).toEqual(['f']);
     expect(b.interfaces[0]!.properties.map((p) => p.name)).toEqual(['x']);
@@ -115,35 +129,40 @@ describe('Allman-style braces', () => {
   it('Rust: impl methods stay on the struct and are not top-level functions', () => {
     const r = parserOf(createRustParserPlugin).parse(
       'pub struct A\n{\n    x: i32,\n}\n\nimpl A\n{\n    pub fn f(&self) -> i32\n    {\n        1\n    }\n}\n\npub trait T\n{\n    fn g(&self) -> i32;\n}',
-      'a.rs',
+      'a.rs'
     );
     expect(r.functions).toHaveLength(0);
-    expect(r.structs!.map((s) => [s.name, s.fields.map((f) => f.name), s.methods.map((m) => m.name)])).toEqual([
-      ['A', ['x'], ['f']],
-    ]);
+    expect(
+      r.structs!.map((s) => [s.name, s.fields.map((f) => f.name), s.methods.map((m) => m.name)])
+    ).toEqual([['A', ['x'], ['f']]]);
     expect(r.traits!.map((t) => [t.name, t.methods.map((m) => m.name)])).toEqual([['T', ['g']]]);
   });
 
   it('Kotlin: methods stay in the class and are not top-level functions', () => {
     const r = parserOf(createKotlinParserPlugin).parse(
       'class A\n{\n    fun f(): Int\n    {\n        return 1\n    }\n}',
-      'A.kt',
+      'A.kt'
     );
     expect(r.functions).toHaveLength(0);
-    expect(r.classes.map((c) => [c.name, c.loc, c.methods.map((m) => m.name)])).toEqual([['A', 7, ['f']]]);
+    expect(r.classes.map((c) => [c.name, c.loc, c.methods.map((m) => m.name)])).toEqual([
+      ['A', 7, ['f']],
+    ]);
   });
 
   it('Swift: methods stay in the class', () => {
     const r = parserOf(createSwiftParserPlugin).parse(
       'class A\n{\n    func f() -> Int\n    {\n        return 1\n    }\n}',
-      'A.swift',
+      'A.swift'
     );
     expect(r.functions).toHaveLength(0);
     expect(r.classes.map((c) => [c.name, c.methods.map((m) => m.name)])).toEqual([['A', ['f']]]);
   });
 
   it('Dart: methods stay in the class', () => {
-    const r = parserOf(createDartParserPlugin).parse('class A\n{\n  int f()\n  {\n    return 1;\n  }\n}', 'a.dart');
+    const r = parserOf(createDartParserPlugin).parse(
+      'class A\n{\n  int f()\n  {\n    return 1;\n  }\n}',
+      'a.dart'
+    );
     expect(r.functions).toHaveLength(0);
     expect(r.classes.map((c) => [c.name, c.methods.map((m) => m.name)])).toEqual([['A', ['f']]]);
   });

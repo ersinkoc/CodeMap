@@ -307,7 +307,9 @@ describe('createFileWatcher', () => {
     // The second listener still gets called
     expect(normalListener).toHaveBeenCalled();
     // ...and the failure is not silently lost (0.2.0 swallowed it)
-    expect(errorListener).toHaveBeenCalledWith(expect.objectContaining({ message: 'Listener error' }));
+    expect(errorListener).toHaveBeenCalledWith(
+      expect.objectContaining({ message: 'Listener error' })
+    );
     watcher.close();
   });
 
@@ -315,7 +317,12 @@ describe('createFileWatcher', () => {
     let release!: () => void;
     const scan = vi
       .fn()
-      .mockImplementationOnce(() => new Promise((r) => { release = () => r(createMockResult()); }))
+      .mockImplementationOnce(
+        () =>
+          new Promise((r) => {
+            release = () => r(createMockResult());
+          })
+      )
       .mockResolvedValue(createMockResult());
     const kernel = createMockKernel({ scan });
     const watcher = createFileWatcher(kernel, mockConfig, 100);
@@ -339,10 +346,22 @@ describe('createFileWatcher', () => {
 
   it('ignores events from the output directory and ignored paths (no regeneration loop)', async () => {
     const kernel = createMockKernel();
-    const config: CodemapConfig = { root: '/proj', output: '/proj/out-dir', format: 'compact', ignore: ['generated'] };
+    const config: CodemapConfig = {
+      root: '/proj',
+      output: '/proj/out-dir',
+      format: 'compact',
+      ignore: ['generated'],
+    };
     const watcher = createFileWatcher(kernel, config, 100);
 
-    for (const f of ['out-dir/map.txt', 'out-dir', 'node_modules/x/index.js', '.git/index', 'generated/a.ts', 'src/generated/b.ts']) {
+    for (const f of [
+      'out-dir/map.txt',
+      'out-dir',
+      'node_modules/x/index.js',
+      '.git/index',
+      'generated/a.ts',
+      'src/generated/b.ts',
+    ]) {
       watchCallback!('change', f);
     }
     await vi.advanceTimersByTimeAsync(150);
@@ -358,7 +377,12 @@ describe('createFileWatcher', () => {
     let release!: () => void;
     const scan = vi
       .fn()
-      .mockImplementationOnce(() => new Promise((r) => { release = () => r(createMockResult()); }))
+      .mockImplementationOnce(
+        () =>
+          new Promise((r) => {
+            release = () => r(createMockResult());
+          })
+      )
       .mockResolvedValue(createMockResult());
     const kernel = createMockKernel({ scan });
     const watcher = createFileWatcher(kernel, mockConfig, 100);
@@ -469,8 +493,14 @@ describe('createFileWatcher', () => {
     it('polls source files at watch.interval instead of using fs.watch', async () => {
       const { watch: watchFn } = await import('node:fs');
       const callsBefore = vi.mocked(watchFn).mock.calls.length;
-      const kernel = createMockKernel({ customExtensions: vi.fn().mockReturnValue({ '.lua': 'lua' }) });
-      const watcher = createFileWatcher(kernel, pollingConfig({ polling: true, interval: 200 }), 10);
+      const kernel = createMockKernel({
+        customExtensions: vi.fn().mockReturnValue({ '.lua': 'lua' }),
+      });
+      const watcher = createFileWatcher(
+        kernel,
+        pollingConfig({ polling: true, interval: 200 }),
+        10
+      );
       const listener = vi.fn();
       watcher.on('change', listener);
       expect(vi.mocked(watchFn).mock.calls.length).toBe(callsBefore);
@@ -484,7 +514,11 @@ describe('createFileWatcher', () => {
 
       await vi.advanceTimersByTimeAsync(100); // poll at 200 ms + 10 ms debounce
       expect(kernel.scan).toHaveBeenCalledTimes(1);
-      expect([...listener.mock.calls[0]![0].changedFiles].sort()).toEqual(['a.ts', 'b.ts', 'c.lua']);
+      expect([...listener.mock.calls[0]![0].changedFiles].sort()).toEqual([
+        'a.ts',
+        'b.ts',
+        'c.lua',
+      ]);
 
       // Nothing changed since the last poll: no rescan
       await vi.advanceTimersByTimeAsync(1000);
@@ -502,7 +536,11 @@ describe('createFileWatcher', () => {
         throw new Error('ENOENT');
       });
       const kernel = createMockKernel({ customExtensions: vi.fn().mockReturnValue({}) });
-      const watcher = createFileWatcher(kernel, pollingConfig({ polling: true, interval: 100 }), 10);
+      const watcher = createFileWatcher(
+        kernel,
+        pollingConfig({ polling: true, interval: 100 }),
+        10
+      );
       const listener = vi.fn();
       watcher.on('change', listener);
       // a.ts was missing from the first snapshot, so the next poll reports it
@@ -523,4 +561,3 @@ describe('createFileWatcher', () => {
     });
   });
 });
-

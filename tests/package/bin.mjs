@@ -5,8 +5,15 @@ import { tmpdir } from 'node:os';
 import { join } from 'node:path';
 import assert from 'node:assert/strict';
 
-const bin = join(process.cwd(), 'node_modules', '.bin', process.platform === 'win32' ? 'codemap.cmd' : 'codemap');
-const { version } = JSON.parse(readFileSync(join(process.cwd(), 'node_modules/@oxog/codemap/package.json'), 'utf8'));
+const bin = join(
+  process.cwd(),
+  'node_modules',
+  '.bin',
+  process.platform === 'win32' ? 'codemap.cmd' : 'codemap'
+);
+const { version } = JSON.parse(
+  readFileSync(join(process.cwd(), 'node_modules/@oxog/codemap/package.json'), 'utf8')
+);
 
 assert.equal(execFileSync(bin, ['--version'], { encoding: 'utf8' }).trim(), version);
 assert.ok(execFileSync(bin, ['--help'], { encoding: 'utf8' }).includes('codemap <command>'));

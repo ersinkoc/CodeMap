@@ -30,8 +30,7 @@ export function injectIntoClaudeMd(dir: string, mapContent: string): boolean {
       // Replace existing content between markers
       const startIdx = existing.indexOf(START_MARKER);
       const endIdx = existing.indexOf(END_MARKER) + END_MARKER.length;
-      const updated =
-        existing.slice(0, startIdx) + injection + existing.slice(endIdx);
+      const updated = existing.slice(0, startIdx) + injection + existing.slice(endIdx);
       writeFileSync(claudePath, updated);
     } else {
       // Append to end

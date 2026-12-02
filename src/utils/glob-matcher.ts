@@ -106,7 +106,9 @@ export function globToRegex(pattern: string): RegExp {
   try {
     return new RegExp((anchored ? '^' : '^(?:.*[/\\\\])?') + regex + '$', 'i');
   } catch (err) {
-    throw new ConfigError(`Invalid ignore pattern "${pattern}": ${(err as Error).message}`, { pattern });
+    throw new ConfigError(`Invalid ignore pattern "${pattern}": ${(err as Error).message}`, {
+      pattern,
+    });
   }
 }
 

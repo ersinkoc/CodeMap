@@ -125,7 +125,7 @@ describe('readIgnoreFile', () => {
     const tempDir = mkdtempSync(join(tmpdir(), 'codemap-ignore-'));
     writeFileSync(
       join(tempDir, '.codemapignore'),
-      '# comment line\nnode_modules\n\ndist/**\n  \nbuild\n',
+      '# comment line\nnode_modules\n\ndist/**\n  \nbuild\n'
     );
 
     const patterns = readIgnoreFile(tempDir);
@@ -199,7 +199,7 @@ describe('scanDirectory - edge cases', () => {
 
     const files = scanDirectory(tempDir);
     // node_modules should be ignored by default patterns
-    expect(files.every(f => !f.relativePath.includes('node_modules'))).toBe(true);
+    expect(files.every((f) => !f.relativePath.includes('node_modules'))).toBe(true);
     expect(files.length).toBe(1);
 
     rmSync(tempDir, { recursive: true, force: true });
@@ -230,10 +230,9 @@ describe('scanDirectory - edge cases', () => {
 
     const files = scanDirectory(tempDir);
     // 'build' is in DEFAULT_IGNORE_PATTERNS, so build/output.ts should be ignored
-    expect(files.every(f => !f.relativePath.includes('build'))).toBe(true);
+    expect(files.every((f) => !f.relativePath.includes('build'))).toBe(true);
     expect(files.length).toBe(1);
 
     rmSync(tempDir, { recursive: true, force: true });
   });
 });
-

@@ -10,7 +10,14 @@ import { join, dirname } from 'node:path';
 import { codemap, createPlugin } from '../../src/index.js';
 import { walkSourceFiles } from '../../src/scanner.js';
 import { createKernel } from '../../src/kernel.js';
-import type { CodemapPlugin, CodemapKernel, FileAnalysis, LanguageParser, OutputFormatter, ScanResult } from '../../src/types.js';
+import type {
+  CodemapPlugin,
+  CodemapKernel,
+  FileAnalysis,
+  LanguageParser,
+  OutputFormatter,
+  ScanResult,
+} from '../../src/types.js';
 import { createJavaParserPlugin } from '../../src/plugins/optional/java-parser.js';
 import { createCsharpParserPlugin } from '../../src/plugins/optional/csharp-parser.js';
 import { createRustParserPlugin } from '../../src/plugins/optional/rust-parser.js';
@@ -43,7 +50,13 @@ function emptyAnalysis(path: string, language: string, functions: string[]): Fil
     estimatedTokens: 1,
     imports: [],
     exports: [],
-    functions: functions.map((name) => ({ name, params: [], returnType: '', exported: true, loc: 1 })),
+    functions: functions.map((name) => ({
+      name,
+      params: [],
+      returnType: '',
+      exported: true,
+      loc: 1,
+    })),
     classes: [],
     interfaces: [],
     types: [],
@@ -73,7 +86,10 @@ describe('custom parsers for new extensions', () => {
   it('discovers and parses files with a registered extension (codemap().use())', async () => {
     const d = project({ 'a.lua': 'function hello() end\n', 'b.ts': 'export const b = 1;\n' });
     const calls: string[] = [];
-    const r = await codemap().root(d).use(parserPlugin('lua', ['.lua'], calls)).scan();
+    const r = await codemap()
+      .root(d)
+      .use(parserPlugin('lua', ['.lua'], calls))
+      .scan();
     expect(calls).toEqual(['a.lua']);
     expect(r.files.map((f) => f.path)).toEqual(['a.lua', 'b.ts']);
     expect(r.stats.languageBreakdown).toMatchObject({ lua: 1, typescript: 1 });
@@ -83,27 +99,46 @@ describe('custom parsers for new extensions', () => {
   it('accepts extensions without a dot or in upper case', async () => {
     const d = project({ 'x.LUA': 'x\n', 'y.lua': 'y\n' });
     const calls: string[] = [];
-    await codemap().root(d).use(parserPlugin('lua', ['LUA'], calls)).scan();
+    await codemap()
+      .root(d)
+      .use(parserPlugin('lua', ['LUA'], calls))
+      .scan();
     expect(calls).toEqual(['x.LUA', 'y.lua']);
   });
 
   it('still replaces a built-in parser registered under its language id', async () => {
-    const d = project({ 'a.ts': 'export function real() {}\n', 'b.tsx': 'export function realToo() {}\n' });
-    const r = await codemap().root(d).use(parserPlugin('typescript', ['.ts'])).scan();
-    expect(r.files.map((f) => f.functions[0]!.name)).toEqual(['from_typescript', 'from_typescript']);
+    const d = project({
+      'a.ts': 'export function real() {}\n',
+      'b.tsx': 'export function realToo() {}\n',
+    });
+    const r = await codemap()
+      .root(d)
+      .use(parserPlugin('typescript', ['.ts']))
+      .scan();
+    expect(r.files.map((f) => f.functions[0]!.name)).toEqual([
+      'from_typescript',
+      'from_typescript',
+    ]);
   });
 
   it('keeps built-in extensions with their built-in language', async () => {
     const d = project({ 'a.ts': 'export function real() {}\n' });
     const calls: string[] = [];
-    const r = await codemap().root(d).use(parserPlugin('my-ts', ['.ts'], calls)).scan();
+    const r = await codemap()
+      .root(d)
+      .use(parserPlugin('my-ts', ['.ts'], calls))
+      .scan();
     expect(calls).toEqual([]);
     expect(r.files[0]!.functions[0]!.name).toBe('real');
   });
 
   it('honours the languages filter for custom languages', async () => {
     const d = project({ 'a.lua': 'x\n', 'b.ts': 'export const b = 1;\n' });
-    const r = await codemap().root(d).languages(['typescript']).use(parserPlugin('lua', ['.lua'])).scan();
+    const r = await codemap()
+      .root(d)
+      .languages(['typescript'])
+      .use(parserPlugin('lua', ['.lua']))
+      .scan();
     expect(r.files.map((f) => f.path)).toEqual(['b.ts']);
   });
 
@@ -133,13 +168,17 @@ describe('custom parsers for new extensions', () => {
 
 function parserOf(factory: () => CodemapPlugin): LanguageParser {
   let captured: LanguageParser | undefined;
-  factory().install({ registerParser: (p: LanguageParser) => (captured = p) } as unknown as CodemapKernel);
+  factory().install({
+    registerParser: (p: LanguageParser) => (captured = p),
+  } as unknown as CodemapKernel);
   return captured!;
 }
 
 function formatterOf(factory: () => CodemapPlugin): OutputFormatter {
   let captured: OutputFormatter | undefined;
-  factory().install({ registerFormatter: (f: OutputFormatter) => (captured = f) } as unknown as CodemapKernel);
+  factory().install({
+    registerFormatter: (f: OutputFormatter) => (captured = f),
+  } as unknown as CodemapKernel);
   return captured!;
 }
 
@@ -150,7 +189,14 @@ function resultWith(file: FileAnalysis): ScanResult {
     files: [file],
     dependencyGraph: {},
     externalDeps: {},
-    stats: { fileCount: 1, totalLoc: 1, totalTokens: 1, languageBreakdown: {}, scanDurationMs: 1, incremental: false },
+    stats: {
+      fileCount: 1,
+      totalLoc: 1,
+      totalTokens: 1,
+      languageBreakdown: {},
+      scanDurationMs: 1,
+      incremental: false,
+    },
   };
 }
 
@@ -158,19 +204,21 @@ describe('output fixes', () => {
   it('Java: a public constructor has no return type (was "→ public")', () => {
     const r = parserOf(createJavaParserPlugin).parse(
       'public class Repo<T> {\n  public Repo(List<T> items) {\n  }\n  public T get(int i) {\n    return null;\n  }\n}',
-      'Repo.java',
+      'Repo.java'
     );
     const [ctor, get] = r.classes[0]!.methods;
     expect(ctor).toMatchObject({ name: 'Repo', returnType: '', scope: 'public' });
     expect(ctor!.params).toEqual([{ name: 'items', type: 'List<T>' }]);
     expect(get).toMatchObject({ name: 'get', returnType: 'T' });
-    expect(formatterOf(createCompactFormatterPlugin).format(resultWith(r))).toContain('    .Repo(items: List<T>)\n');
+    expect(formatterOf(createCompactFormatterPlugin).format(resultWith(r))).toContain(
+      '    .Repo(items: List<T>)\n'
+    );
   });
 
   it('C#: a public constructor has no return type', () => {
     const r = parserOf(createCsharpParserPlugin).parse(
       'public class Repo {\n  public Repo(int size) {\n  }\n  public int Count() {\n    return 0;\n  }\n}',
-      'Repo.cs',
+      'Repo.cs'
     );
     expect(r.classes[0]!.methods.map((m) => [m.name, m.returnType])).toEqual([
       ['Repo', ''],
@@ -181,15 +229,20 @@ describe('output fixes', () => {
   it('Rust: trait method return types do not keep the trailing ";"', () => {
     const r = parserOf(createRustParserPlugin).parse(
       'pub trait Store {\n    fn get(&self) -> Option<String>;\n    fn key(&self) -> [u8; 32];\n    fn put(&mut self);\n    fn d(&self) -> i32 { 1 }\n}',
-      'lib.rs',
+      'lib.rs'
     );
-    expect(r.traits![0]!.methods.map((m) => m.returnType)).toEqual(['Option<String>', '[u8;32]', '()', 'i32']);
+    expect(r.traits![0]!.methods.map((m) => m.returnType)).toEqual([
+      'Option<String>',
+      '[u8;32]',
+      '()',
+      'i32',
+    ]);
   });
 
   it('Ruby: no "unknown" return type and attr_* accessors are listed', () => {
     const r = parserOf(createRubyParserPlugin).parse(
       'class User\n  attr_accessor :name, :email\n  attr_reader :id\n  attr_writer :token\n\n  def greet(other)\n  end\n\n  private\n\n  attr_reader :secret\nend\n',
-      'user.rb',
+      'user.rb'
     );
     const cls = r.classes[0]!;
     expect(cls.properties.map((p) => p.name)).toEqual(['name', 'email', 'id', 'token', 'secret']);
@@ -212,7 +265,7 @@ describe('output fixes', () => {
   it('TypeScript: optional interface methods are extracted', () => {
     const r = parserOf(createTypescriptParserPlugin).parse(
       'export interface Options {\n  name: string;\n  debug?: boolean;\n  run(input: string): Promise<void>;\n  stop?(): void;\n}\n',
-      'types.ts',
+      'types.ts'
     );
     expect(r.interfaces[0]!.methods!.map((m) => m.name)).toEqual(['run', 'stop']);
   });
@@ -228,16 +281,32 @@ describe('output fixes', () => {
           { name: 'debug', type: 'boolean', optional: true },
         ],
         methods: [
-          { name: 'run', params: [{ name: 'input', type: 'string', optional: true }], returnType: 'void', exported: true, loc: 1 },
+          {
+            name: 'run',
+            params: [{ name: 'input', type: 'string', optional: true }],
+            returnType: 'void',
+            exported: true,
+            loc: 1,
+          },
         ],
       },
     ],
-    classes: [{ name: 'Repo', methods: [{ name: 'Repo', params: [], returnType: '', exported: true, loc: 1 }], properties: [], exported: true, loc: 1 }],
+    classes: [
+      {
+        name: 'Repo',
+        methods: [{ name: 'Repo', params: [], returnType: '', exported: true, loc: 1 }],
+        properties: [],
+        exported: true,
+        loc: 1,
+      },
+    ],
   };
 
   it('llms-txt keeps "?" on optional members, lists interface methods and has no dangling arrow', () => {
     const out = formatterOf(createLlmsTxtFormatterPlugin).format(resultWith(options));
-    expect(out).toContain('- Interface: Options { name: string, debug?: boolean }\n  - run(input?: string) → void\n');
+    expect(out).toContain(
+      '- Interface: Options { name: string, debug?: boolean }\n  - run(input?: string) → void\n'
+    );
     expect(out).toContain('  - Repo()\n');
   });
 

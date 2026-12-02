@@ -145,7 +145,7 @@ function normalizeWorkspacePath(w: string): string {
  */
 export function splitWorkspaces(
   result: ScanResult,
-  workspaces: readonly string[],
+  workspaces: readonly string[]
 ): Record<string, ScanResult> {
   const out: Record<string, ScanResult> = {};
   // Longest prefix first so nested workspaces win over their parents.
@@ -167,7 +167,10 @@ export function splitWorkspaces(
   for (const ws of [...workspaces].map(normalizeWorkspacePath)) {
     const files = buckets.get(ws);
     if (!files) continue;
-    const dependencyGraph: Record<string, string[]> = Object.create(null) as Record<string, string[]>;
+    const dependencyGraph: Record<string, string[]> = Object.create(null) as Record<
+      string,
+      string[]
+    >;
     const externalDeps: Record<string, string[]> = Object.create(null) as Record<string, string[]>;
     const languageBreakdown: Record<string, number> = {};
     let totalLoc = 0;
@@ -223,7 +226,10 @@ export function createMonorepoPlugin(): CodemapPlugin {
     async onScanComplete(result: ScanResult) {
       const workspaces = detectWorkspaces(result.root);
       if (workspaces.length > 0) {
-        (result as { workspaces?: Record<string, ScanResult> }).workspaces = splitWorkspaces(result, workspaces);
+        (result as { workspaces?: Record<string, ScanResult> }).workspaces = splitWorkspaces(
+          result,
+          workspaces
+        );
       }
     },
   };

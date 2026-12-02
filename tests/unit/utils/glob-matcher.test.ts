@@ -1,5 +1,10 @@
 import { describe, it, expect } from 'vitest';
-import { globToRegex, matchGlob, shouldIgnore, DEFAULT_IGNORE_PATTERNS } from '../../../src/utils/glob-matcher.js';
+import {
+  globToRegex,
+  matchGlob,
+  shouldIgnore,
+  DEFAULT_IGNORE_PATTERNS,
+} from '../../../src/utils/glob-matcher.js';
 import { ConfigError } from '../../../src/errors.js';
 
 describe('glob-matcher', () => {

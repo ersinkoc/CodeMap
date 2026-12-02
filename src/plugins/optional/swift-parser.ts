@@ -21,7 +21,11 @@ import type {
   StructInfo,
   LanguageParser,
 } from '../../types.js';
-import { stripComments, maskBacktickBraces, unmaskBacktickBraces } from '../../utils/comment-stripper.js';
+import {
+  stripComments,
+  maskBacktickBraces,
+  unmaskBacktickBraces,
+} from '../../utils/comment-stripper.js';
 import { findBlockEnd, joinAllmanBraces } from '../../utils/brace-counter.js';
 import { truncateType, simplifyType, splitTopLevel } from '../../utils/type-truncator.js';
 import { estimateTokens, countLoc } from '../../token-estimator.js';
@@ -45,7 +49,7 @@ function parseVisibility(raw: string | undefined): SwiftVisibility | undefined {
 }
 
 function mapScope(
-  vis: SwiftVisibility | undefined,
+  vis: SwiftVisibility | undefined
 ): 'public' | 'protected' | 'private' | undefined {
   if (vis === 'private' || vis === 'fileprivate') return 'private';
   if (vis === 'public' || vis === 'open') return 'public';
@@ -58,15 +62,14 @@ function isExported(vis: SwiftVisibility | undefined): boolean {
 
 // ─── Access modifier regex prefix ─────────────────────────────────
 
-const ACCESS_PREFIX =
-  '(?:(public|private|internal|open|fileprivate)\\s+)?';
+const ACCESS_PREFIX = '(?:(public|private|internal|open|fileprivate)\\s+)?';
 
 // ─── Identifiers and operators (The Swift Programming Language, Lexical Structure) ───
 
 /** identifier-head in the planes U+1xxxx–U+Exxxx: U+n0000–U+nFFFD each */
 const SUPPLEMENTARY_HEADS = Array.from(
   { length: 14 },
-  (_, k) => `\\u{${(k + 1).toString(16)}0000}-\\u{${(k + 1).toString(16)}FFFD}`,
+  (_, k) => `\\u{${(k + 1).toString(16)}0000}-\\u{${(k + 1).toString(16)}FFFD}`
 ).join('');
 
 /** identifier-head (letters, `_`, and the Unicode ranges the grammar lists, emoji included) */
@@ -102,60 +105,66 @@ const OPERATOR = `(?:[${OP_HEAD}][${OP_CHAR}]*|\\.[.${OP_CHAR}]+)`;
 /** `func` with its operator modifier, if any */
 const FUNC = '(?:(?:prefix|postfix|infix)\\s+)?func';
 
-const PARAM_RE = new RegExp(`^(?:(${ID})\\s+)?(${ID})\\s*:\\s*(?:inout\\s+)?(.+?)(?:\\s*=\\s*.*)?$`, 'u');
+const PARAM_RE = new RegExp(
+  `^(?:(${ID})\\s+)?(${ID})\\s*:\\s*(?:inout\\s+)?(.+?)(?:\\s*=\\s*.*)?$`,
+  'u'
+);
 const ATTR_RE = new RegExp(`^@(${PLAIN_ID})`, 'u');
 const ATTR_LINE_RE = new RegExp(`^@${PLAIN_ID}(\\s*\\(.*\\))?\\s*$`, 'u');
-const ATTR_DECL_RE = new RegExp(`^@${PLAIN_ID}.*\\b(class|struct|enum|protocol|func|extension|var|let|init)\\b`, 'u');
+const ATTR_DECL_RE = new RegExp(
+  `^@${PLAIN_ID}.*\\b(class|struct|enum|protocol|func|extension|var|let|init)\\b`,
+  'u'
+);
 const IMPORT_RE = new RegExp(`^import\\s+(${PLAIN_ID})`, 'u');
 const PROTOCOL_FUNC_RE = new RegExp(
   `^(?:(?:static|class)\\s+)?(?:mutating\\s+)?${FUNC}\\s+(${ID}|${OPERATOR})\\s*\\(((?:[^()]|\\((?:[^()]|\\([^()]*\\))*\\))*)\\)\\s*(.*)`,
-  'u',
+  'u'
 );
-const PROTOCOL_PROP_RE = new RegExp(`^(?:static\\s+)?(var|let)\\s+(${ID})\\s*:\\s*([^{]+?)(?:\\s*\\{.*)?$`, 'u');
+const PROTOCOL_PROP_RE = new RegExp(
+  `^(?:static\\s+)?(var|let)\\s+(${ID})\\s*:\\s*([^{]+?)(?:\\s*\\{.*)?$`,
+  'u'
+);
 
 // Declaration regexes, compiled once (they are matched against every line)
 const INIT_RE = new RegExp(
-  `^${ACCESS_PREFIX}(?:required\\s+|convenience\\s+)?init[?!]?\\s*\\(((?:[^()]|\\((?:[^()]|\\([^()]*\\))*\\))*)\\)`,
+  `^${ACCESS_PREFIX}(?:required\\s+|convenience\\s+)?init[?!]?\\s*\\(((?:[^()]|\\((?:[^()]|\\([^()]*\\))*\\))*)\\)`
 );
 const FUNC_RE = new RegExp(
   `^${ACCESS_PREFIX}(?:(static|class)\\s+)?(?:override\\s+)?(?:mutating\\s+)?${FUNC}\\s+(${ID}|${OPERATOR})\\s*\\(((?:[^()]|\\((?:[^()]|\\([^()]*\\))*\\))*)\\)\\s*(.*)`,
-  'u',
+  'u'
 );
 const PROP_RE = new RegExp(
   `^${ACCESS_PREFIX}(?:static\\s+)?(?:lazy\\s+)?(let|var)\\s+(${ID})\\s*(?::\\s*([^={\n]+?))?(?:\\s*=.*)?(?:\\s*$|\\s*\\{)`,
-  'u',
+  'u'
 );
-const TYPEALIAS_RE = new RegExp(
-  `^${ACCESS_PREFIX}typealias\\s+(${ID})\\s*=\\s*(.+)`,
-  'u',
-);
+const TYPEALIAS_RE = new RegExp(`^${ACCESS_PREFIX}typealias\\s+(${ID})\\s*=\\s*(.+)`, 'u');
 const PROTOCOL_RE = new RegExp(
   `^${ACCESS_PREFIX}protocol\\s+(${ID})(?:\\s*:\\s*(.+?))?\\s*\\{`,
-  'u',
+  'u'
 );
 const EXTENSION_RE = new RegExp(
   `^${ACCESS_PREFIX}extension\\s+(${ID})(?:\\s*:\\s*(.+?))?\\s*\\{`,
-  'u',
+  'u'
 );
 const ENUM_RE = new RegExp(
   `^${ACCESS_PREFIX}(?:indirect\\s+)?enum\\s+(${ID})(?:<(?:[^<>]|<(?:[^<>]|<(?:[^<>]|<[^<>]*>)*>)*>)*>)?(?:\\s*:\\s*(.+?))?\\s*\\{`,
-  'u',
+  'u'
 );
 const STRUCT_RE = new RegExp(
   `^${ACCESS_PREFIX}struct\\s+(${ID})(?:<(?:[^<>]|<(?:[^<>]|<(?:[^<>]|<[^<>]*>)*>)*>)*>)?(?:\\s*:\\s*(.+?))?\\s*\\{`,
-  'u',
+  'u'
 );
 const CLASS_RE = new RegExp(
   `^${ACCESS_PREFIX}(?:final\\s+)?class\\s+(${ID})(?:<(?:[^<>]|<(?:[^<>]|<(?:[^<>]|<[^<>]*>)*>)*>)*>)?(?:\\s*:\\s*(.+?))?\\s*\\{`,
-  'u',
+  'u'
 );
 const TOP_FUNC_RE = new RegExp(
   `^${ACCESS_PREFIX}(?:(?:static|class)\\s+)?(?:override\\s+)?(?:mutating\\s+)?${FUNC}\\s+(${ID}|${OPERATOR})\\s*\\(((?:[^()]|\\((?:[^()]|\\([^()]*\\))*\\))*)\\)\\s*(.*)`,
-  'u',
+  'u'
 );
 const CONST_RE = new RegExp(
   `^${ACCESS_PREFIX}(?:static\\s+)?(?:lazy\\s+)?(let|var)\\s+(${ID})\\s*(?::\\s*(\\S+))?\\s*=`,
-  'u',
+  'u'
 );
 
 // ─── Param Parsing ────────────────────────────────────────────────
@@ -174,9 +183,7 @@ function parseSwiftParams(paramsStr: string): ParamInfo[] {
 
   for (const seg of segments) {
     // [label] name: [inout] Type [= default]
-    const match = seg.match(
-      PARAM_RE,
-    );
+    const match = seg.match(PARAM_RE);
     if (match) {
       const name = match[2]!;
       const type = match[3]!.trim();
@@ -199,7 +206,10 @@ function parseSwiftReturnType(rest: string): string {
   // rest might be: -> ReturnType { or -> ReturnType
   const arrowMatch = rest.match(/->\s*(.+?)(?:\s*\{.*$|\s*$)/);
   if (arrowMatch) {
-    const type = arrowMatch[1]!.trim().replace(/\s*\{$/, '').trim();
+    const type = arrowMatch[1]!
+      .trim()
+      .replace(/\s*\{$/, '')
+      .trim();
     if (type) return truncateType(simplifyType(type));
   }
   return 'Void';
@@ -233,8 +243,7 @@ function extractSwiftMethods(bodyLines: readonly string[]): FunctionInfo[] {
       const hasBody = trimmed.includes('{');
       const endLine = hasBody ? findBlockEnd(bodyLines, i) : i;
 
-      const decorators =
-        pendingAnnotations.length > 0 ? [...pendingAnnotations] : undefined;
+      const decorators = pendingAnnotations.length > 0 ? [...pendingAnnotations] : undefined;
       pendingAnnotations = [];
 
       methods.push({
@@ -255,8 +264,7 @@ function extractSwiftMethods(bodyLines: readonly string[]): FunctionInfo[] {
     if (deinitMatch) {
       const endLine = findBlockEnd(bodyLines, i);
 
-      const decorators =
-        pendingAnnotations.length > 0 ? [...pendingAnnotations] : undefined;
+      const decorators = pendingAnnotations.length > 0 ? [...pendingAnnotations] : undefined;
       pendingAnnotations = [];
 
       methods.push({
@@ -285,8 +293,7 @@ function extractSwiftMethods(bodyLines: readonly string[]): FunctionInfo[] {
       const hasBody = trimmed.includes('{');
       const endLine = hasBody ? findBlockEnd(bodyLines, i) : i;
 
-      const decorators =
-        pendingAnnotations.length > 0 ? [...pendingAnnotations] : undefined;
+      const decorators = pendingAnnotations.length > 0 ? [...pendingAnnotations] : undefined;
       pendingAnnotations = [];
 
       methods.push({
@@ -351,7 +358,9 @@ function extractProtocolMethods(bodyLines: readonly string[]): FunctionInfo[] {
     if (!trimmed) continue;
 
     // init
-    const initMatch = trimmed.match(/^(?:mutating\s+)?init[?!]?\s*\(((?:[^()]|\((?:[^()]|\([^()]*\))*\))*)\)/);
+    const initMatch = trimmed.match(
+      /^(?:mutating\s+)?init[?!]?\s*\(((?:[^()]|\((?:[^()]|\([^()]*\))*\))*)\)/
+    );
     if (initMatch) {
       methods.push({
         name: 'init',
@@ -364,9 +373,7 @@ function extractProtocolMethods(bodyLines: readonly string[]): FunctionInfo[] {
     }
 
     // func
-    const funcMatch = trimmed.match(
-      PROTOCOL_FUNC_RE,
-    );
+    const funcMatch = trimmed.match(PROTOCOL_FUNC_RE);
     if (funcMatch) {
       const isMutating = trimmed.includes('mutating');
       const isStatic = trimmed.includes('static ') || trimmed.includes('class ');
@@ -401,12 +408,11 @@ function extractProtocolProperties(bodyLines: readonly string[]): PropertyInfo[]
     if (!trimmed) continue;
 
     // var name: Type { get set }
-    const propMatch = trimmed.match(
-      PROTOCOL_PROP_RE,
-    );
+    const propMatch = trimmed.match(PROTOCOL_PROP_RE);
     if (propMatch) {
       const isLet = propMatch[1] === 'let';
-      const isReadonly = isLet || (trimmed.includes('{') && trimmed.includes('get') && !trimmed.includes('set'));
+      const isReadonly =
+        isLet || (trimmed.includes('{') && trimmed.includes('get') && !trimmed.includes('set'));
 
       props.push({
         name: propMatch[2]!,
@@ -447,11 +453,7 @@ function parseSwift(content: string, filePath: string): FileAnalysis {
 
     // ─── Attributes / decorators ──────────────────────────
     const attrMatch = trimmed.match(ATTR_RE);
-    if (
-      attrMatch &&
-      !trimmed.match(ATTR_DECL_RE) &&
-      trimmed.match(ATTR_LINE_RE)
-    ) {
+    if (attrMatch && !trimmed.match(ATTR_DECL_RE) && trimmed.match(ATTR_LINE_RE)) {
       pendingAnnotations.push(attrMatch[1]!);
       continue;
     }
@@ -502,9 +504,7 @@ function parseSwift(content: string, filePath: string): FileAnalysis {
       const vis = parseVisibility(protocolMatch[1]);
       const name = protocolMatch[2]!;
       const extendsStr = protocolMatch[3];
-      const extendsArr = extendsStr
-        ? splitTopLevel(extendsStr)
-        : undefined;
+      const extendsArr = extendsStr ? splitTopLevel(extendsStr) : undefined;
 
       const endLine = findBlockEnd(lines, i);
       const bodyLines = lines.slice(i + 1, endLine);
@@ -529,9 +529,7 @@ function parseSwift(content: string, filePath: string): FileAnalysis {
       const vis = parseVisibility(extensionMatch[1]);
       const name = extensionMatch[2]!;
       const conformsStr = extensionMatch[3];
-      const conformsArr = conformsStr
-        ? splitTopLevel(conformsStr)
-        : undefined;
+      const conformsArr = conformsStr ? splitTopLevel(conformsStr) : undefined;
 
       const endLine = findBlockEnd(lines, i);
       const bodyLines = lines.slice(i + 1, endLine);
@@ -566,7 +564,11 @@ function parseSwift(content: string, filePath: string): FileAnalysis {
           const lc = p.toLowerCase();
           if (
             !extendsName &&
-            (lc === 'string' || lc === 'int' || lc === 'double' || lc === 'float' || lc === 'character')
+            (lc === 'string' ||
+              lc === 'int' ||
+              lc === 'double' ||
+              lc === 'float' ||
+              lc === 'character')
           ) {
             extendsName = p;
           } else {
@@ -579,8 +581,7 @@ function parseSwift(content: string, filePath: string): FileAnalysis {
       const endLine = findBlockEnd(lines, i);
       const bodyLines = lines.slice(i + 1, endLine);
 
-      const decorators =
-        pendingAnnotations.length > 0 ? [...pendingAnnotations] : undefined;
+      const decorators = pendingAnnotations.length > 0 ? [...pendingAnnotations] : undefined;
       pendingAnnotations = [];
 
       classes.push({
@@ -604,9 +605,7 @@ function parseSwift(content: string, filePath: string): FileAnalysis {
       const vis = parseVisibility(structMatch[1]);
       const name = structMatch[2]!;
       const conformsStr = structMatch[3];
-      const conformsArr = conformsStr
-        ? splitTopLevel(conformsStr)
-        : undefined;
+      const conformsArr = conformsStr ? splitTopLevel(conformsStr) : undefined;
 
       const endLine = findBlockEnd(lines, i);
       const bodyLines = lines.slice(i + 1, endLine);
@@ -649,8 +648,7 @@ function parseSwift(content: string, filePath: string): FileAnalysis {
       const endLine = findBlockEnd(lines, i);
       const bodyLines = lines.slice(i + 1, endLine);
 
-      const decorators =
-        pendingAnnotations.length > 0 ? [...pendingAnnotations] : undefined;
+      const decorators = pendingAnnotations.length > 0 ? [...pendingAnnotations] : undefined;
       pendingAnnotations = [];
 
       classes.push({
@@ -676,8 +674,7 @@ function parseSwift(content: string, filePath: string): FileAnalysis {
       const hasBody = trimmed.includes('{');
       const endLine = hasBody ? findBlockEnd(lines, i) : i;
 
-      const decorators =
-        pendingAnnotations.length > 0 ? [...pendingAnnotations] : undefined;
+      const decorators = pendingAnnotations.length > 0 ? [...pendingAnnotations] : undefined;
       pendingAnnotations = [];
 
       functions.push({
@@ -698,8 +695,7 @@ function parseSwift(content: string, filePath: string): FileAnalysis {
     const funcMatch = trimmed.match(TOP_FUNC_RE);
     if (funcMatch) {
       const vis = parseVisibility(funcMatch[1]);
-      const isStatic =
-        trimmed.includes('static ') || /\bclass\s+func\b/.test(trimmed);
+      const isStatic = trimmed.includes('static ') || /\bclass\s+func\b/.test(trimmed);
       const isMutating = trimmed.includes('mutating');
       const rawName = funcMatch[2]!;
       const name = isMutating ? `mutating ${rawName}` : rawName;
@@ -708,8 +704,7 @@ function parseSwift(content: string, filePath: string): FileAnalysis {
       const hasBody = trimmed.includes('{');
       const endLine = hasBody ? findBlockEnd(lines, i) : i;
 
-      const decorators =
-        pendingAnnotations.length > 0 ? [...pendingAnnotations] : undefined;
+      const decorators = pendingAnnotations.length > 0 ? [...pendingAnnotations] : undefined;
       pendingAnnotations = [];
 
       functions.push({
@@ -768,7 +763,9 @@ const swiftParser: LanguageParser = {
   name: 'swift',
   extensions: ['.swift'],
   parse: (content, filePath) =>
-    content.includes('`') ? unmaskBacktickBraces(parseSwift(content, filePath)) : parseSwift(content, filePath),
+    content.includes('`')
+      ? unmaskBacktickBraces(parseSwift(content, filePath))
+      : parseSwift(content, filePath),
 };
 
 /**

@@ -49,9 +49,10 @@ function canStartRegex(result: string): boolean {
   // `</div>` or `{a}/{b}`, where a slash is never a regex.
   if ('(,=:[!&|?{;+-*%~^'.includes(prev)) return true;
   // Keywords after which an expression (and so a regex) may follow
-  const wordMatch = /(?:^|[^\w$])(return|typeof|instanceof|in|of|new|delete|void|throw|case|do|else|yield|await)$/.exec(
-    result.slice(Math.max(0, j - 11), j + 1),
-  );
+  const wordMatch =
+    /(?:^|[^\w$])(return|typeof|instanceof|in|of|new|delete|void|throw|case|do|else|yield|await)$/.exec(
+      result.slice(Math.max(0, j - 11), j + 1)
+    );
   return wordMatch !== null;
 }
 
@@ -442,7 +443,8 @@ function stripPythonComments(content: string): string {
 }
 
 /** Keywords after which a Ruby expression (and so a regex or %-literal) may start */
-const RUBY_EXPR_KEYWORD = /(?:^|[^\w\u0080-\u{10FFFF}])(?:if|unless|when|while|until|and|or|not|return|then|elsif|case|in)$/u;
+const RUBY_EXPR_KEYWORD =
+  /(?:^|[^\w\u0080-\u{10FFFF}])(?:if|unless|when|while|until|and|or|not|return|then|elsif|case|in)$/u;
 
 /**
  * Where a Ruby `/` or `%` at the current position sits: `'expr'` when an
@@ -511,7 +513,12 @@ function blankRange(content: string, from: number, to: number): string {
 const RUBY_HEREDOC = /<<([~-]?)(?:(["'`])([^"'`\n]+)\2|([A-Za-z_][\w]*))/y;
 
 /** Whether a heredoc terminator line for `id` follows position `from` (else `<<` is an operator). */
-function hasHeredocTerminator(content: string, from: number, id: string, indented: boolean): boolean {
+function hasHeredocTerminator(
+  content: string,
+  from: number,
+  id: string,
+  indented: boolean
+): boolean {
   const escaped = id.replace(/[.*+?^${}()|[\]\\]/g, '\\$&');
   const re = new RegExp(`^${indented ? '[ \\t]*' : ''}${escaped}\\r?$`, 'gm');
   re.lastIndex = from;
@@ -705,7 +712,9 @@ const MASKED_CLOSE = '';
  */
 export function maskBacktickBraces(stripped: string): string {
   if (!stripped.includes('`')) return stripped;
-  return stripped.replace(/`[^`\n]*`/g, (name) => name.replace(/\{/g, MASKED_OPEN).replace(/\}/g, MASKED_CLOSE));
+  return stripped.replace(/`[^`\n]*`/g, (name) =>
+    name.replace(/\{/g, MASKED_OPEN).replace(/\}/g, MASKED_CLOSE)
+  );
 }
 
 /**
@@ -717,9 +726,11 @@ export function maskBacktickBraces(stripped: string): string {
  */
 export function unmaskBacktickBraces<T>(value: T): T {
   if (typeof value === 'string') {
-    return (value.includes(MASKED_OPEN) || value.includes(MASKED_CLOSE)
-      ? value.replace(//g, '{').replace(//g, '}')
-      : value) as T;
+    return (
+      value.includes(MASKED_OPEN) || value.includes(MASKED_CLOSE)
+        ? value.replace(//g, '{').replace(//g, '}')
+        : value
+    ) as T;
   }
   if (Array.isArray(value)) return value.map((v: unknown) => unmaskBacktickBraces(v)) as T;
   if (value !== null && typeof value === 'object') {

@@ -44,12 +44,12 @@ function formatJson(result: ScanResult): string {
           Object.entries(result.workspaces).map(([name, ws]) => [
             name,
             { stats: ws.stats, files: ws.files.map((f) => f.path) },
-          ]),
+          ])
         ),
       }),
     },
     null,
-    2,
+    2
   );
 }
 

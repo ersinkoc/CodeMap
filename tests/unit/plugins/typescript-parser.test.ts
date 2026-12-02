@@ -675,9 +675,7 @@ export function run(): void { }`;
 export function run(): void { }`;
     const result = parser.parse(code, 'test.ts');
 
-    const reExport = result.exports.find(
-      (e: any) => e.isReExport && e.names.includes('Config'),
-    );
+    const reExport = result.exports.find((e: any) => e.isReExport && e.names.includes('Config'));
     expect(reExport).toBeDefined();
     expect(reExport!.names).toContain('Config');
     expect(reExport!.names).toContain('Options');
@@ -787,7 +785,10 @@ describe('TypeScript parser: identifiers and generic arrows', () => {
     expect(result.functions[0]!.returnType).toBe('Promise<T>');
     expect(result.functions[0]!.loc).toBe(3);
 
-    const tsx = parser.parse('export const List = <T,>({ items }: { items: T[] }) => {\n  return null;\n};\n', 'test.tsx');
+    const tsx = parser.parse(
+      'export const List = <T,>({ items }: { items: T[] }) => {\n  return null;\n};\n',
+      'test.tsx'
+    );
     expect(tsx.components?.map((c) => c.name)).toEqual(['List']);
   });
 });
@@ -821,22 +822,36 @@ describe('TypeScript parser: Unicode identifiers and expression-bodied arrows', 
     expect(result.types.map((t) => t.name)).toEqual(['Wört']);
     expect(result.enums[0]!.members).toEqual(['Grün']);
     expect(result.constants.map((c) => c.name)).toEqual(['MÄX']);
-    expect(parser.parse('export const Über = () => <div />;\n', 'test.tsx').components?.map((c) => c.name)).toEqual(['Über']);
+    expect(
+      parser
+        .parse('export const Über = () => <div />;\n', 'test.tsx')
+        .components?.map((c) => c.name)
+    ).toEqual(['Über']);
   });
 
   it('ends an expression-bodied arrow at the end of its statement', () => {
-    const locs = (code: string): string[] => parser.parse(code, 'test.ts').functions.map((f) => `${f.name}@${f.loc}`);
-    expect(locs('export const plain = (x: number) => x;\nexport function f() {\n  return 1;\n}\n')).toEqual(['plain@1', 'f@3']);
+    const locs = (code: string): string[] =>
+      parser.parse(code, 'test.ts').functions.map((f) => `${f.name}@${f.loc}`);
+    expect(
+      locs('export const plain = (x: number) => x;\nexport function f() {\n  return 1;\n}\n')
+    ).toEqual(['plain@1', 'f@3']);
     expect(locs('export const last = (x: number) => x;\n')).toEqual(['last@1']);
     expect(locs('export const noSemi = (x: number) =>\n  x * 2\n')).toEqual(['noSemi@2']);
     expect(
-      locs('export const ids = (xs: Item[]) =>\n  xs\n    .filter(Boolean)\n    .map((x) => x.id)\nexport function h() {}\n'),
+      locs(
+        'export const ids = (xs: Item[]) =>\n  xs\n    .filter(Boolean)\n    .map((x) => x.id)\nexport function h() {}\n'
+      )
     ).toEqual(['ids@4', 'h@1']);
-    expect(locs('export const obj = (x: number) => ({\n  a: x,\n});\n\nexport function g() {}\n')).toEqual(['obj@3', 'g@1']);
+    expect(
+      locs('export const obj = (x: number) => ({\n  a: x,\n});\n\nexport function g() {}\n')
+    ).toEqual(['obj@3', 'g@1']);
   });
 
   it('lists an arrow whose body starts on the next line as a function', () => {
-    const result = parser.parse('export const ids = (xs: Item[]) =>\n  xs.map((x) => x.id);\n', 'test.ts');
+    const result = parser.parse(
+      'export const ids = (xs: Item[]) =>\n  xs.map((x) => x.id);\n',
+      'test.ts'
+    );
     expect(result.functions.map((f) => [f.name, f.loc])).toEqual([['ids', 2]]);
     expect(result.constants).toEqual([]);
   });
@@ -846,7 +861,10 @@ describe('TypeScript parser: return types', () => {
   const parser = getParser();
 
   it('lists an arrow with a multi-line return type as a function', () => {
-    const result = parser.parse('export const m = (): Map<\n  string,\n  number\n> => new Map();\nexport function after() {}\n', 'test.ts');
+    const result = parser.parse(
+      'export const m = (): Map<\n  string,\n  number\n> => new Map();\nexport function after() {}\n',
+      'test.ts'
+    );
     expect(result.functions.map((f) => [f.name, f.loc])).toEqual([
       ['m', 4],
       ['after', 1],
@@ -858,7 +876,7 @@ describe('TypeScript parser: return types', () => {
   it('reads an arrow return type that contains =>', () => {
     const result = parser.parse(
       'export const f = (): Promise<(x: number) => void> => g;\nexport const c = (cb: () => void): number => 1;\nexport const u = (cb: () => void) => 1;\n',
-      'test.ts',
+      'test.ts'
     );
     expect(result.functions.map((f) => [f.name, f.returnType])).toEqual([
       ['f', 'Promise<(x: number) => void>'],
@@ -868,12 +886,20 @@ describe('TypeScript parser: return types', () => {
   });
 
   it('reads a return type written on the line after the parameters', () => {
-    const result = parser.parse('export const f = (a: number)\n  : string => String(a);\n', 'test.ts');
-    expect(result.functions.map((f) => [f.name, f.returnType, f.loc])).toEqual([['f', 'string', 2]]);
+    const result = parser.parse(
+      'export const f = (a: number)\n  : string => String(a);\n',
+      'test.ts'
+    );
+    expect(result.functions.map((f) => [f.name, f.returnType, f.loc])).toEqual([
+      ['f', 'string', 2],
+    ]);
   });
 
   it('ends a body-less declaration return type at its semicolon', () => {
-    const result = parser.parse('export declare function h(): void;\nexport const x = call(\n  1,\n);\n', 'test.ts');
+    const result = parser.parse(
+      'export declare function h(): void;\nexport const x = call(\n  1,\n);\n',
+      'test.ts'
+    );
     expect(result.functions.map((f) => [f.name, f.returnType])).toEqual([['h', 'void']]);
   });
 });

@@ -12,7 +12,10 @@ const { createPythonParserPlugin } = require('@oxog/codemap/plugins');
     writeFileSync(join(dir, 'app.py'), 'class App:\n    def run(self):\n        pass\n');
     writeFileSync(join(dir, 'util.cjs'), 'function helper() {}\nmodule.exports = { helper };\n');
     const result = await scan(dir, { format: 'markdown' });
-    assert.deepEqual(result.files.map((f) => f.path), ['app.py', 'util.cjs']);
+    assert.deepEqual(
+      result.files.map((f) => f.path),
+      ['app.py', 'util.cjs']
+    );
     assert.equal(result.files[0].classes[0].methods[0].name, 'run');
     assert.ok(result.output.startsWith('#'));
     assert.equal(typeof createPythonParserPlugin().install, 'function');

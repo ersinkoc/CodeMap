@@ -194,7 +194,9 @@ describe('createComplexityPlugin', () => {
     afterEach(() => {
       vi.restoreAllMocks();
       // Re-wire mock to real implementation
-      (fs.readFileSync as any).mockImplementation((...args: any[]) => (actualFs.readFileSync as any)(...args));
+      (fs.readFileSync as any).mockImplementation((...args: any[]) =>
+        (actualFs.readFileSync as any)(...args)
+      );
     });
 
     it('should add complexity scores to files by reading source from disk', async () => {
@@ -386,7 +388,9 @@ describe('createComplexityPlugin', () => {
       const plugin = createComplexityPlugin();
 
       // Mock readFileSync to throw (file not found)
-      (fs.readFileSync as any).mockImplementation(() => { throw new Error('ENOENT'); });
+      (fs.readFileSync as any).mockImplementation(() => {
+        throw new Error('ENOENT');
+      });
 
       const mockFile: FileAnalysis = {
         path: 'src/missing.ts',
@@ -464,9 +468,7 @@ describe('createComplexityPlugin', () => {
         estimatedTokens: 50,
         imports: [],
         exports: [],
-        functions: [
-          { name: 'fn1', params: [], returnType: 'void', exported: true, loc: 5 },
-        ],
+        functions: [{ name: 'fn1', params: [], returnType: 'void', exported: true, loc: 5 }],
         classes: [],
         interfaces: [],
         types: [],
@@ -481,9 +483,7 @@ describe('createComplexityPlugin', () => {
         estimatedTokens: 50,
         imports: [],
         exports: [],
-        functions: [
-          { name: 'fn2', params: [], returnType: 'void', exported: true, loc: 5 },
-        ],
+        functions: [{ name: 'fn2', params: [], returnType: 'void', exported: true, loc: 5 }],
         classes: [],
         interfaces: [],
         types: [],

@@ -10,7 +10,10 @@ import { join, dirname } from 'node:path';
 import { build } from 'tsup';
 
 const repo = join(__dirname, '..', '..');
-const pkg = JSON.parse(readFileSync(join(repo, 'package.json'), 'utf-8')) as { version: string; bin: Record<string, string> };
+const pkg = JSON.parse(readFileSync(join(repo, 'package.json'), 'utf-8')) as {
+  version: string;
+  bin: Record<string, string>;
+};
 let outDir: string;
 let cli: string;
 let work: string;
@@ -81,7 +84,11 @@ describe('codemap CLI', () => {
   });
 
   it('`stats <root>` scans the given root (0.2.0 ignored it and scanned ./src)', () => {
-    const d = project({ 'src/s.ts': 'export const s = 1;\n', 'lib/a.ts': 'export const a = 1;\n', 'lib/b.ts': 'export const b = 1;\n' });
+    const d = project({
+      'src/s.ts': 'export const s = 1;\n',
+      'lib/a.ts': 'export const a = 1;\n',
+      'lib/b.ts': 'export const b = 1;\n',
+    });
     const r = run(d, 'stats', './lib');
     expect(r.status).toBe(0);
     expect(r.stdout).toContain('Files: 2');
@@ -99,7 +106,8 @@ describe('codemap CLI', () => {
     const d = project({ 'src/a.ts': 'export const a = 1;\n' });
     const r = run(d, '--format', 'compact,json,markdown');
     expect(r.status).toBe(0);
-    for (const f of ['map.txt', 'map.json', 'map.md']) expect(existsSync(join(d, '.codemap', f))).toBe(true);
+    for (const f of ['map.txt', 'map.json', 'map.md'])
+      expect(existsSync(join(d, '.codemap', f))).toBe(true);
   });
 
   it('compact and llms-txt together write map.txt and llms.txt (0.3.0: llms-txt overwrote map.txt)', () => {
@@ -141,7 +149,11 @@ describe('codemap CLI', () => {
   });
 
   it('`init` writes a config that the CLI actually loads (0.2.0 wrote an ignored codemap.config.ts)', () => {
-    const d = project({ 'src/a.ts': 'export const a = 1;\n', 'lib/b.ts': 'export const b = 1;\n', '.gitignore': 'node_modules\n' });
+    const d = project({
+      'src/a.ts': 'export const a = 1;\n',
+      'lib/b.ts': 'export const b = 1;\n',
+      '.gitignore': 'node_modules\n',
+    });
     const init = run(d, 'init');
     expect(init.status).toBe(0);
     expect(existsSync(join(d, 'codemap.config.mjs'))).toBe(true);
@@ -149,7 +161,12 @@ describe('codemap CLI', () => {
     expect(readFileSync(join(d, '.gitignore'), 'utf-8')).toContain('!.codemap/map.txt');
 
     const cfgPath = join(d, 'codemap.config.mjs');
-    writeFileSync(cfgPath, readFileSync(cfgPath, 'utf-8').replace("'./src'", "'./lib'").replace("['compact']", "['json']"));
+    writeFileSync(
+      cfgPath,
+      readFileSync(cfgPath, 'utf-8')
+        .replace("'./src'", "'./lib'")
+        .replace("['compact']", "['json']")
+    );
     const r = run(d);
     expect(r.status).toBe(0);
     const map = JSON.parse(readFileSync(join(d, '.codemap', 'map.json'), 'utf-8'));
@@ -227,7 +244,8 @@ describe('codemap CLI', () => {
   it('watch mode reads watch.polling / interval / debounce from the config file', async () => {
     const d = project({
       'a.ts': 'export function first() {}\n',
-      'codemap.config.mjs': "export default { root: '.', watch: { polling: true, interval: 100, debounce: 20 } };\n",
+      'codemap.config.mjs':
+        "export default { root: '.', watch: { polling: true, interval: 100, debounce: 20 } };\n",
     });
     const child = spawn(process.execPath, [cli, '--watch'], { cwd: d });
     let out = '';

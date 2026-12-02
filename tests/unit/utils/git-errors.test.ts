@@ -35,11 +35,11 @@ const fs = await import('node:fs');
 describe('git utils - error handling with mocks', () => {
   afterEach(() => {
     vi.restoreAllMocks();
-    (childProcess.execFileSync as any).mockImplementation(
-      (...args: any[]) => (actualChildProcess.execFileSync as any)(...args),
+    (childProcess.execFileSync as any).mockImplementation((...args: any[]) =>
+      (actualChildProcess.execFileSync as any)(...args)
     );
-    (fs.chmodSync as any).mockImplementation(
-      (...args: any[]) => (actualFs.chmodSync as any)(...args),
+    (fs.chmodSync as any).mockImplementation((...args: any[]) =>
+      (actualFs.chmodSync as any)(...args)
     );
   });
 

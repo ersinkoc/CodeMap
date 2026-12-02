@@ -272,7 +272,9 @@ describe('kernel.use error handling', () => {
     const kernel = createKernel(makeConfig());
     const onError = vi.fn();
     const plugin = makePlugin('bad-install', {
-      install: () => { throw new Error('install failed'); },
+      install: () => {
+        throw new Error('install failed');
+      },
       onError,
     });
     expect(() => kernel.use(plugin)).toThrow(PluginError);
@@ -367,9 +369,7 @@ describe('kernel.scan', () => {
         language: 'typescript' as const,
         loc: 10,
         estimatedTokens: 50,
-        imports: [
-          { from: './utils', names: ['helper'], kind: 'internal' as const },
-        ],
+        imports: [{ from: './utils', names: ['helper'], kind: 'internal' as const }],
         exports: [],
         functions: [],
         classes: [],
@@ -408,9 +408,7 @@ describe('kernel.scan', () => {
           language: 'typescript' as const,
           loc: 10,
           estimatedTokens: 50,
-          imports: [
-            { from: 'lodash', names, kind: 'external' as const },
-          ],
+          imports: [{ from: 'lodash', names, kind: 'external' as const }],
           exports: [],
           functions: [],
           classes: [],
@@ -432,7 +430,7 @@ describe('kernel.scan', () => {
     expect(result.externalDeps['lodash']).toContain('reduce');
     // 'map' should appear only once despite being imported from both files
     const lodashNames = result.externalDeps['lodash'] as string[];
-    expect(lodashNames.filter(n => n === 'map').length).toBe(1);
+    expect(lodashNames.filter((n) => n === 'map').length).toBe(1);
   });
 
   it('should handle parser errors gracefully (error boundary)', async () => {
@@ -445,7 +443,9 @@ describe('kernel.scan', () => {
     const parser: LanguageParser = {
       name: 'typescript',
       extensions: ['.ts', '.tsx'],
-      parse: () => { throw new Error('Parse failed'); },
+      parse: () => {
+        throw new Error('Parse failed');
+      },
     };
     kernel.registerParser(parser);
 
@@ -501,18 +501,22 @@ describe('kernel.scan', () => {
     await kernel.scan();
 
     expect(onInit).toHaveBeenCalledTimes(1);
-    expect(onInit).toHaveBeenCalledWith(expect.objectContaining({
-      config: expect.any(Object),
-      files: expect.any(Array),
-      dependencyGraph: expect.any(Object),
-      externalDeps: expect.any(Object),
-    }));
+    expect(onInit).toHaveBeenCalledWith(
+      expect.objectContaining({
+        config: expect.any(Object),
+        files: expect.any(Array),
+        dependencyGraph: expect.any(Object),
+        externalDeps: expect.any(Object),
+      })
+    );
     expect(onScanComplete).toHaveBeenCalledTimes(1);
-    expect(onScanComplete).toHaveBeenCalledWith(expect.objectContaining({
-      root: expect.any(String),
-      files: expect.any(Array),
-      stats: expect.any(Object),
-    }));
+    expect(onScanComplete).toHaveBeenCalledWith(
+      expect.objectContaining({
+        root: expect.any(String),
+        files: expect.any(Array),
+        stats: expect.any(Object),
+      })
+    );
   });
 
   it('should skip files without a matching parser', async () => {
@@ -542,7 +546,7 @@ describe('kernel.scan', () => {
 
     const result = await kernel.scan();
     // Only TS files should be parsed
-    expect(result.files.every(f => f.language === 'typescript')).toBe(true);
+    expect(result.files.every((f) => f.language === 'typescript')).toBe(true);
   });
 
   it('should emit scan:start and scan:complete events', async () => {
@@ -582,7 +586,9 @@ describe('kernel.scan', () => {
 
   it('should handle scan with format as array', async () => {
     const fixtureDir = nodePath.join(__dirname, '..', 'fixtures', 'typescript-project', 'src');
-    const kernel = createKernel(makeConfig({ root: fixtureDir, format: ['compact', 'json'] as any }));
+    const kernel = createKernel(
+      makeConfig({ root: fixtureDir, format: ['compact', 'json'] as any })
+    );
 
     const parser: LanguageParser = {
       name: 'typescript',
@@ -645,10 +651,12 @@ describe('kernel.scan', () => {
 
   it('should handle config.ignore as extra ignore patterns', async () => {
     const fixtureDir = nodePath.join(__dirname, '..', 'fixtures', 'typescript-project', 'src');
-    const kernel = createKernel(makeConfig({
-      root: fixtureDir,
-      ignore: ['**/*.tsx'],
-    }));
+    const kernel = createKernel(
+      makeConfig({
+        root: fixtureDir,
+        ignore: ['**/*.tsx'],
+      })
+    );
 
     const parser: LanguageParser = {
       name: 'typescript',
@@ -672,7 +680,7 @@ describe('kernel.scan', () => {
 
     const result = await kernel.scan();
     // .tsx files should be excluded
-    expect(result.files.every(f => !f.path.endsWith('.tsx'))).toBe(true);
+    expect(result.files.every((f) => !f.path.endsWith('.tsx'))).toBe(true);
   });
 
   it('should append to existing dependency graph entries for same file', async () => {

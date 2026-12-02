@@ -2,10 +2,16 @@ import { describe, it, expect } from 'vitest';
 import { createCsharpParserPlugin } from '../../../src/plugins/optional/csharp-parser.js';
 
 describe('C# Parser Plugin', () => {
-  let parser: { name: string; extensions: readonly string[]; parse: (content: string, filePath: string) => any };
+  let parser: {
+    name: string;
+    extensions: readonly string[];
+    parse: (content: string, filePath: string) => any;
+  };
 
   const mockKernel = {
-    registerParser: (p: any) => { parser = p; },
+    registerParser: (p: any) => {
+      parser = p;
+    },
     registerFormatter: () => {},
     getParser: () => undefined,
     getParserForExtension: () => undefined,

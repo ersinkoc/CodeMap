@@ -6,7 +6,15 @@
  */
 
 import { execFileSync } from 'node:child_process';
-import { existsSync, readFileSync, writeFileSync, mkdirSync, unlinkSync, chmodSync, statSync } from 'node:fs';
+import {
+  existsSync,
+  readFileSync,
+  writeFileSync,
+  mkdirSync,
+  unlinkSync,
+  chmodSync,
+  statSync,
+} from 'node:fs';
 import { join, resolve } from 'node:path';
 
 /**
@@ -81,10 +89,7 @@ export function getChangedFiles(dir: string, ref: string = 'HEAD'): string[] {
     const stagedOutput = gitExec(['diff', '--cached', '--name-only'], dir);
 
     // Get untracked files
-    const untrackedOutput = gitExec(
-      ['ls-files', '--others', '--exclude-standard'],
-      dir,
-    );
+    const untrackedOutput = gitExec(['ls-files', '--others', '--exclude-standard'], dir);
 
     for (const output of [diffOutput, stagedOutput, untrackedOutput]) {
       if (output) {
@@ -221,7 +226,7 @@ export function uninstallPreCommitHook(repoDir: string): boolean {
         (line) =>
           !line.includes('@oxog/codemap') &&
           line.trim() !== '# Regenerate codemap before commit' &&
-          line.trim() !== 'git add .codemap/map.txt',
+          line.trim() !== 'git add .codemap/map.txt'
       )
       .join('\n');
   }

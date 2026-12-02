@@ -1,6 +1,11 @@
 import { describe, it, expect } from 'vitest';
 import { createMarkdownFormatterPlugin } from '../../../src/plugins/optional/markdown-formatter.js';
-import type { OutputFormatter, ScanResult, CodemapKernel, CodeAnalysis } from '../../../src/types.js';
+import type {
+  OutputFormatter,
+  ScanResult,
+  CodemapKernel,
+  CodeAnalysis,
+} from '../../../src/types.js';
 
 function getFormatter(): OutputFormatter {
   let captured: OutputFormatter | undefined;
@@ -538,9 +543,7 @@ describe('Markdown formatter', () => {
           interfaces: [
             {
               name: 'Opts',
-              properties: [
-                { name: 'debug', type: 'boolean', optional: true },
-              ],
+              properties: [{ name: 'debug', type: 'boolean', optional: true }],
               exported: true,
             },
           ],
