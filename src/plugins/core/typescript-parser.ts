@@ -36,28 +36,44 @@ import { estimateTokens, countLoc } from '../../token-estimator.js';
 // `=>` inside a type parameter (`<T extends (x: A) => B>`) does not close it
 const GENERIC = '<(?:=>|[^<>]|<(?:=>|[^<>]|<(?:=>|[^<>]|<(?:=>|[^<>])*>)*>)*>)*>';
 
-const ENUM_RE = /^(export\s+)?(?:declare\s+)?(const\s+)?enum\s+([\w$]+)/;
+/**
+ * Regex source for an ECMAScript identifier: Unicode ID_Start/ID_Continue
+ * plus `$`, `_` and ZWNJ/ZWJ. Every regex using it carries the `u` flag.
+ */
+const ID = String.raw`[$_\p{ID_Start}][$\u200C\u200D\p{ID_Continue}]*`;
+/** A dotted name (`ns.Base`, `React.Component`) */
+const DOTTED_ID = String.raw`[$.\u200C\u200D\p{ID_Continue}]+`;
+
+const ENUM_RE = new RegExp(String.raw`^(export\s+)?(?:declare\s+)?(const\s+)?enum\s+(${ID})`, 'u');
 const INTERFACE_RE = new RegExp(
-  `^(export\\s+)?(?:default\\s+)?(?:declare\\s+)?interface\\s+([\\w$]+)\\s*(${GENERIC})?(\\s+extends\\s+(.+?))?\\s*\\{`,
+  `^(export\\s+)?(?:default\\s+)?(?:declare\\s+)?interface\\s+(${ID})\\s*(${GENERIC})?(\\s+extends\\s+(.+?))?\\s*\\{`,
+  'u',
 );
-const TYPE_RE = new RegExp(`^(export\\s+)?(?:declare\\s+)?type\\s+([\\w$]+)\\s*(${GENERIC})?\\s*=\\s*(.*)`);
+const TYPE_RE = new RegExp(`^(export\\s+)?(?:declare\\s+)?type\\s+(${ID})\\s*(${GENERIC})?\\s*=\\s*(.*)`, 'u');
 const CLASS_RE = new RegExp(
-  `^(export\\s+)?(?:default\\s+)?(?:declare\\s+)?(abstract\\s+)?class\\s+([\\w$]+)\\s*(?:${GENERIC})?` +
-    `(\\s+extends\\s+([\\w$.]+(?:\\s*${GENERIC})?))?(\\s+implements\\s+(.+?))?\\s*\\{`,
+  `^(export\\s+)?(?:default\\s+)?(?:declare\\s+)?(abstract\\s+)?class\\s+(${ID})\\s*(?:${GENERIC})?` +
+    `(\\s+extends\\s+(${DOTTED_ID}(?:\\s*${GENERIC})?))?(\\s+implements\\s+(.+?))?\\s*\\{`,
+  'u',
 );
 const FUNCTION_RE = new RegExp(
-  `^(export\\s+)?(?:default\\s+)?(?:declare\\s+)?(async\\s+)?function\\s*(\\*)?\\s*([\\w$]+)\\s*(${GENERIC})?\\s*\\((.*)`,
+  `^(export\\s+)?(?:default\\s+)?(?:declare\\s+)?(async\\s+)?function\\s*(\\*)?\\s*(${ID})\\s*(${GENERIC})?\\s*\\((.*)`,
+  'u',
 );
 const METHOD_RE = new RegExp(
-  `^(public|protected|private)?\\s*(static\\s+)?(?:override\\s+)?(async\\s+)?([\\w$]+)\\s*(${GENERIC})?\\s*\\(`,
+  `^(public|protected|private)?\\s*(static\\s+)?(?:override\\s+)?(async\\s+)?(${ID})\\s*(${GENERIC})?\\s*\\(`,
+  'u',
 );
 // `const f = (…) =>`, `const f = x =>` and generic `const f = <T,>(…) =>`
 const ARROW_RE = new RegExp(
-  `^(export\\s+)?(const|let|var)\\s+([\\w$]+)\\s*(?::\\s*(.+?))?\\s*=\\s*(async\\s+)?(?:(?:${GENERIC}\\s*)?\\((.*)|([\\w$]+)\\s*=>)`,
+  `^(export\\s+)?(const|let|var)\\s+(${ID})\\s*(?::\\s*(.+?))?\\s*=\\s*(async\\s+)?(?:(?:${GENERIC}\\s*)?\\((.*)|(${ID})\\s*=>)`,
+  'u',
 );
 // Matched against comment/string-stripped lines, so `declare module 'x' {`
 // appears with its module name blanked out.
-const NAMESPACE_RE = /^(?:export\s+)?(?:declare\s+)?(?:namespace|module)\s+[\w.$]+\s*\{|^(?:export\s+)?declare\s+(?:module\b[^{]*|global\s*)\{/;
+const NAMESPACE_RE = new RegExp(
+  String.raw`^(?:export\s+)?(?:declare\s+)?(?:namespace|module)\s+${DOTTED_ID}\s*\{|^(?:export\s+)?declare\s+(?:module\b[^{]*|global\s*)\{`,
+  'u',
+);
 
 /**
  * Compute the block nesting depth at the start of every line.
@@ -147,6 +163,40 @@ function functionBodyEnd(lines: readonly string[], startLine: number, stopAtSemi
 }
 
 /**
+ * A line ending like this continues its expression on the next line. A
+ * trailing `>` does not (`=> <Item />`, `as Map<K, V>`); `=>` does.
+ */
+const EXPR_CONTINUES_NEXT = /(?:=>|[-+*/%&|^!~?:=<,.([{]|\b(?:as|satisfies|in|instanceof|typeof|keyof|new|await|void|yield))$/;
+
+/** A line starting like this continues the expression of the previous line. */
+const EXPR_CONTINUES_PREVIOUS = /^(?:[-+*/%&|^?:=<>,.([]|(?:as|satisfies|in|instanceof)\b)/;
+
+/**
+ * Line ending the statement that starts on `startLine` (an arrow function
+ * with an expression body, `const f = (x) => x * 2`): its first `;` outside
+ * brackets, or else the last line before a line that cannot continue it.
+ */
+function expressionEnd(lines: readonly string[], startLine: number): number {
+  let depth = 0;
+  let last = startLine;
+  for (let i = startLine; i < lines.length; i++) {
+    const line = lines[i]!;
+    const text = line.trim();
+    if (!text) continue;
+    if (depth <= 0 && i > last && !EXPR_CONTINUES_NEXT.test(lines[last]!.trim()) && !EXPR_CONTINUES_PREVIOUS.test(text)) {
+      return last;
+    }
+    last = i;
+    for (const ch of line) {
+      if (ch === '(' || ch === '[' || ch === '{') depth++;
+      else if (ch === ')' || ch === ']' || ch === '}') depth--;
+      else if (ch === ';' && depth <= 0) return i;
+    }
+  }
+  return last;
+}
+
+/**
  * End line of a function declaration: the line of its `;` for body-less
  * declarations (overload signatures, `declare function`), otherwise the line
  * closing its body.
@@ -194,7 +244,7 @@ function parseTypeScript(content: string, filePath: string): FileAnalysis {
     const rawTrimmed = rawLines[i]!.trim();
 
     // Handle multi-line imports: import { ... \n ... } from '...'
-    if (/^import\s+(type\s+)?([\w$]+\s*,\s*)?\{/.test(rawTrimmed) && !rawTrimmed.includes('}')) {
+    if (/^import\s+(type\s+)?([$\u200C\u200D\p{ID_Continue}]+\s*,\s*)?\{/u.test(rawTrimmed) && !rawTrimmed.includes('}')) {
       let collected = rawTrimmed;
       let j = i + 1;
       while (j < rawLines.length) {
@@ -384,7 +434,7 @@ function parseTypeScript(content: string, filePath: string): FileAnalysis {
       // parameters; an expression body (`=> ({ … })`, `=> x`) keeps the
       // plain brace scan
       const afterArrow = fullSig.slice(fullSig.lastIndexOf('=>') + 2).trimStart();
-      const endLine = afterArrow.startsWith('{') ? functionBodyEnd(lines, i) : findBlockEnd(lines, i);
+      const endLine = afterArrow.startsWith('{') ? functionBodyEnd(lines, i) : expressionEnd(lines, i);
       const params = parseParams(fullSig);
       const typeAnnotation = arrowMatch[4];
       const returnType = typeAnnotation
@@ -405,8 +455,9 @@ function parseTypeScript(content: string, filePath: string): FileAnalysis {
       } else if (name.startsWith('use') && name.length > 3) {
         hooks.push({ ...funcInfo, kind: 'hook' });
       } else {
-        // Check if it's actually a constant (no arrow/function body)
-        const isFunction = /=>\s*\{|=>\s*[^{]|function/.test(fullSig);
+        // Check if it's actually a constant (no arrow/function body). The
+        // body may start on the next line (`=>` ends the signature line).
+        const isFunction = /=>|function/.test(fullSig);
         if (isFunction) {
           functions.push(funcInfo);
         } else {
@@ -427,7 +478,7 @@ function parseTypeScript(content: string, filePath: string): FileAnalysis {
     const indent = originalLine.length - originalLine.trimStart().length;
     if (indent === 0) {
       const constMatch = trimmed.match(
-        /^(export\s+)?(const|let|var)\s+([\w$]+)\s*(?::\s*(.+?))?\s*=\s*(?!.*(?:=>|\bfunction\b))/,
+        /^(export\s+)?(const|let|var)\s+([$\u200C\u200D\p{ID_Continue}]+)\s*(?::\s*(.+?))?\s*=\s*(?!.*(?:=>|\bfunction\b))/u,
       );
       if (constMatch && !trimmed.includes('=>') && !trimmed.includes('function')) {
         constants.push({
@@ -505,7 +556,7 @@ function parseImport(
   // import { A, B as C, type D } from 'module'
   // import Default, { A } from 'module'
   const namedMatch = line.match(
-    /^import\s+(type\s+)?(?:([\w$]+)\s*,\s*)?\{([^}]*)\}\s*from\s*['"]([^'"]+)['"]/,
+    /^import\s+(type\s+)?(?:([$\u200C\u200D\p{ID_Continue}]+)\s*,\s*)?\{([^}]*)\}\s*from\s*['"]([^'"]+)['"]/u,
   );
   if (namedMatch) {
     const names = namedMatch[3]!
@@ -519,7 +570,7 @@ function parseImport(
 
   // import * as NS from 'module'  /  import Default, * as NS from 'module'
   const nsMatch = line.match(
-    /^import\s+(?:type\s+)?(?:([\w$]+)\s*,\s*)?\*\s+as\s+([\w$]+)\s+from\s*['"]([^'"]+)['"]/,
+    /^import\s+(?:type\s+)?(?:([$\u200C\u200D\p{ID_Continue}]+)\s*,\s*)?\*\s+as\s+([$\u200C\u200D\p{ID_Continue}]+)\s+from\s*['"]([^'"]+)['"]/u,
   );
   if (nsMatch) {
     const names = ['* as ' + nsMatch[2]!];
@@ -530,7 +581,7 @@ function parseImport(
 
   // import Default from 'module'
   const defaultMatch = line.match(
-    /^import\s+(type\s+)?([\w$]+)\s+from\s*['"]([^'"]+)['"]/,
+    /^import\s+(type\s+)?([$\u200C\u200D\p{ID_Continue}]+)\s+from\s*['"]([^'"]+)['"]/u,
   );
   if (defaultMatch) {
     push(defaultMatch[3]!, [defaultMatch[2]!], !!defaultMatch[1]);
@@ -563,7 +614,7 @@ function parseReExport(line: string, exports: ExportInfo[]): void {
 
   // export * from 'module'
   const starMatch = line.match(
-    /^export\s+\*\s+(?:as\s+([\w$]+)\s+)?from\s+['"]([^'"]+)['"]/,
+    /^export\s+\*\s+(?:as\s+([$\u200C\u200D\p{ID_Continue}]+)\s+)?from\s+['"]([^'"]+)['"]/u,
   );
   if (starMatch) {
     exports.push({
@@ -579,7 +630,7 @@ function isExternalModule(from: string): boolean {
 }
 
 function isPascalCase(name: string): boolean {
-  return /^[A-Z][a-zA-Z0-9]*$/.test(name);
+  return /^\p{Lu}[\p{L}\p{Nd}]*$/u.test(name);
 }
 
 function collectDecorators(lines: readonly string[], lineIdx: number): string[] {
@@ -708,7 +759,7 @@ function parseOneParam(raw: string): ParamInfo | null {
 
   // name?: Type = default (a string default is blanked by the comment
   // stripper, leaving `s =`; `=>` inside a function type is not a default)
-  const match = cleaned.match(/^(\.\.\.)?([\w$]+)(\?)?\s*(?::\s*(.+?))?(?:\s*(=)(?!>)\s*(.*))?$/);
+  const match = cleaned.match(/^(\.\.\.)?([$\u200C\u200D\p{ID_Continue}]+)(\?)?\s*(?::\s*(.+?))?(?:\s*(=)(?!>)\s*(.*))?$/u);
   if (!match) return null;
 
   const name = (match[1] ?? '') + match[2]!;
@@ -805,7 +856,7 @@ function extractEnumMembers(body: string): string[] {
       first = false;
       continue; // Skip the enum declaration line
     }
-    const memberMatch = trimmed.match(/^([\w$]+)/);
+    const memberMatch = trimmed.match(/^([$\u200C\u200D\p{ID_Continue}]+)/u);
     if (memberMatch && memberMatch[1] !== '}') {
       members.push(memberMatch[1]!);
     }
@@ -822,7 +873,7 @@ function extractProperties(body: string): PropertyInfo[] {
     const trimmed = line.trim();
 
     const propMatch = trimmed.match(
-      /^(public|protected|private)?\s*(static\s+)?(readonly\s+)?([\w$]+)(\?)?\s*:\s*(.+?)\s*[;,]?\s*$/,
+      /^(public|protected|private)?\s*(static\s+)?(readonly\s+)?([$\u200C\u200D\p{ID_Continue}]+)(\?)?\s*:\s*(.+?)\s*[;,]?\s*$/u,
     );
     if (propMatch && !trimmed.includes('(')) {
       props.push({
@@ -888,7 +939,7 @@ function extractInterfaceMethods(body: string): FunctionInfo[] {
   for (const line of lines) {
     const trimmed = line.trim();
     // `name?(…)` (optional method) is matched too
-    const methodMatch = trimmed.match(/^([\w$]+)\??\s*(<[^>]*>)?\s*\((.+?)?\)\s*:\s*(.+?)\s*[;,]?\s*$/);
+    const methodMatch = trimmed.match(/^([$\u200C\u200D\p{ID_Continue}]+)\??\s*(<[^>]*>)?\s*\((.+?)?\)\s*:\s*(.+?)\s*[;,]?\s*$/u);
     if (methodMatch) {
       methods.push({
         name: methodMatch[1]!,

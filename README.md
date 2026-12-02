@@ -309,8 +309,11 @@ export default defineConfig({
 
 Besides the built-in ignores (`node_modules`, `dist`, tests, `*.d.ts`, …), patterns are read from
 `.codemapignore` in the project directory (where `codemap init` puts it) and in the scan root.
-Patterns follow gitignore syntax: `*`, `**`, `?`, `[abc]`, `!negation`, trailing `/` for
-directories, and a leading `/` to anchor a pattern to the directory of the ignore file.
+Patterns follow gitignore syntax: `*`, `**`, `?`, `[abc]`, `!negation`, and trailing `/` for
+directories. A pattern containing a `/` other than a trailing one (`/generated`, `src/generated`)
+is anchored to the directory of the ignore file (patterns from the `ignore` option: the scan root);
+only slash-free patterns (`generated`, `*.gen.ts`) match at any depth. Use `**/src/generated`
+to match at any depth. A pattern that cannot be compiled is reported as a `ConfigError`.
 
 ## Supported Languages
 

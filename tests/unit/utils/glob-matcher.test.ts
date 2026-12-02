@@ -1,5 +1,6 @@
 import { describe, it, expect } from 'vitest';
 import { globToRegex, matchGlob, shouldIgnore, DEFAULT_IGNORE_PATTERNS } from '../../../src/utils/glob-matcher.js';
+import { ConfigError } from '../../../src/errors.js';
 
 describe('glob-matcher', () => {
   describe('globToRegex', () => {
@@ -139,5 +140,13 @@ describe('glob-matcher', () => {
       expect(DEFAULT_IGNORE_PATTERNS).toContain('.git');
       expect(DEFAULT_IGNORE_PATTERNS).toContain('dist');
     });
+  });
+});
+
+describe('glob-matcher: invalid patterns', () => {
+  it('reports a pattern that cannot compile as a ConfigError naming it', () => {
+    expect(() => globToRegex('foo[\\')).toThrow(ConfigError);
+    expect(() => shouldIgnore('src/a.ts', ['foo[\\'])).toThrow(/Invalid ignore pattern "foo\[\\"/);
+    expect(shouldIgnore('src/a.ts', ['foo[', 'a[0-9].ts'])).toBe(false);
   });
 });

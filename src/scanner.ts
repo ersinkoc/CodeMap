@@ -10,7 +10,7 @@
 
 import { readdirSync, statSync, readFileSync, realpathSync, type Dirent } from 'node:fs';
 import { join, extname, relative, resolve, sep } from 'node:path';
-import { shouldIgnore, DEFAULT_IGNORE_PATTERNS } from './utils/glob-matcher.js';
+import { shouldIgnore, globToRegex, isAnchoredPattern, DEFAULT_IGNORE_PATTERNS } from './utils/glob-matcher.js';
 import { EXTENSION_LANGUAGE_MAP } from './language-map.js';
 
 /** Source file discovered by the walker (content not loaded) */
@@ -239,8 +239,9 @@ export function readIgnoreFile(dir: string): string[] {
  *
  * Reads `.codemapignore` from the project directory (`cwd`, where `codemap init`
  * creates it) when the scan root lies inside it, and from the scan root itself.
- * Root-anchored patterns (`/generated`) from the project file are rebased onto
- * the scan root; anchored patterns pointing outside the root are dropped.
+ * Anchored patterns (a leading or middle `/`, as in gitignore: `/generated`,
+ * `src/generated`) from the project file are rebased onto the scan root;
+ * anchored patterns that cannot match below the root are dropped.
  *
  * @param root - Directory being scanned
  * @param cwd - Project directory (default: process.cwd())
@@ -255,14 +256,13 @@ export function readIgnorePatterns(root: string, cwd: string = process.cwd()): s
   const rootInsideCwd = rel !== '' && !rel.startsWith('..') && !rel.startsWith(sep) && !/^[A-Za-z]:/.test(rel);
 
   if (rootInsideCwd) {
-    const prefix = rel.replace(/\\/g, '/') + '/';
+    const rootDirs = rel.replace(/\\/g, '/').split('/');
     for (const raw of readIgnoreFile(absCwd)) {
       const negated = raw.startsWith('!');
       const body = negated ? raw.slice(1) : raw;
-      if (body.startsWith('/')) {
-        const anchored = body.slice(1);
-        if (!anchored.startsWith(prefix)) continue;
-        patterns.push((negated ? '!' : '') + '/' + anchored.slice(prefix.length));
+      if (isAnchoredPattern(body)) {
+        const rebased = rebaseAnchoredPattern(body, rootDirs);
+        if (rebased !== null) patterns.push((negated ? '!' : '') + rebased);
       } else {
         patterns.push(raw);
       }
@@ -271,4 +271,26 @@ export function readIgnorePatterns(root: string, cwd: string = process.cwd()): s
 
   patterns.push(...readIgnoreFile(absRoot));
   return patterns;
+}
+
+/**
+ * Rewrite an anchored pattern relative to the project directory into one
+ * relative to a scan root `rootDirs` levels below it (`src/gen/*.ts` with root
+ * `src` → `/gen/*.ts`). Leading segments are matched as globs against the
+ * root's directories; a `**` segment keeps the rest of the pattern matchable
+ * at any depth. Returns null when the pattern cannot match below the root.
+ */
+function rebaseAnchoredPattern(body: string, rootDirs: readonly string[]): string | null {
+  const trailing = body.endsWith('/') ? '/' : '';
+  const segments = body.replace(/^\/+|\/+$/g, '').split('/');
+  let k = 0;
+  for (const dir of rootDirs) {
+    const segment = segments[k];
+    if (segment === undefined) return null; // names the root or one of its parents
+    if (segment === '**') break;
+    if (!globToRegex('/' + segment).test(dir)) return null;
+    k++;
+  }
+  if (k >= segments.length) return null;
+  return '/' + segments.slice(k).join('/') + trailing;
 }

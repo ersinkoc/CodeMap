@@ -162,6 +162,37 @@ describe('ignore patterns', () => {
     // A root outside cwd only uses its own file
     expect(readIgnorePatterns(join(d, 'src'), join(d, 'src', 'nested'))).toEqual(['local']);
   });
+
+  it('anchors patterns with a middle slash, as gitignore does', () => {
+    expect(shouldIgnore('src/generated', ['src/generated'])).toBe(true);
+    expect(shouldIgnore('packages/app/src/generated', ['src/generated'])).toBe(false);
+    expect(shouldIgnore('packages/app/lib/x.gen.ts', ['lib/*.gen.ts'])).toBe(false);
+    expect(shouldIgnore('a/b/generated', ['**/generated'])).toBe(true);
+    expect(shouldIgnore('a/b/generated', ['generated/'])).toBe(true);
+    expect(shouldIgnore('z/a/x/b', ['a/**/b'])).toBe(false);
+  });
+
+  it('rebases project patterns with a middle slash onto the scan root', async () => {
+    const d = mk();
+    for (const f of ['generated/a.ts', 'feature/generated/b.ts', 'feature/c.ts', 'gen/keep.ts', 'gen/drop.ts', 'deep/tmp/t.ts']) {
+      write(join(d, 'src', f), 'export const x = 1;\n');
+    }
+    write(join(d, '.codemapignore'), 'src/generated\nsrc/gen/*.ts\n!src/gen/keep.ts\nsrc/**/tmp\nlib/x\n');
+    expect(readIgnorePatterns(join(d, 'src'), d)).toEqual(['/generated', '/gen/*.ts', '!/gen/keep.ts', '/**/tmp']);
+    // Deeper roots: globbed parent segments, `**`, trailing `/`; patterns naming the root or a parent are dropped
+    write(join(d, 'packages', 'app', '.keep'), '');
+    write(join(d, '.codemapignore'), '/packages\n/packages/app\npackages/*/gen/\n**/out\npackages/web/x\n');
+    expect(readIgnorePatterns(join(d, 'packages', 'app'), d)).toEqual(['/gen/', '/**/out']);
+    write(join(d, '.codemapignore'), 'src/generated\nsrc/gen/*.ts\n!src/gen/keep.ts\nsrc/**/tmp\nlib/x\n');
+    const old = process.cwd();
+    process.chdir(d);
+    try {
+      const r = await scan('./src');
+      expect(r.files.map((f) => f.path)).toEqual(['feature/c.ts', 'feature/generated/b.ts', 'gen/keep.ts']);
+    } finally {
+      process.chdir(old);
+    }
+  });
 });
 
 describe('circular dependency detection', () => {

@@ -791,3 +791,53 @@ describe('TypeScript parser: identifiers and generic arrows', () => {
     expect(tsx.components?.map((c) => c.name)).toEqual(['List']);
   });
 });
+
+describe('TypeScript parser: Unicode identifiers and expression-bodied arrows', () => {
+  const parser = getParser();
+
+  it('keeps non-ASCII identifiers', () => {
+    const code = [
+      "import Ünïcode, { ä } from './x';",
+      'export function berechne(größe: number) {}',
+      'export const λ = (x: number) => x;',
+      'export function 计算() {}',
+      'export class Größe extends Ñs.Base {}',
+      'export interface Ö {',
+      '  größe: number;',
+      '}',
+      'export type Wört = string;',
+      'export enum Farbe {',
+      '  Grün,',
+      '}',
+      'export const MÄX = 1;',
+    ].join('\n');
+    const result = parser.parse(code, 'test.ts');
+
+    expect(result.imports[0]!.names).toEqual(['Ünïcode', 'ä']);
+    expect(result.functions.map((f) => f.name)).toEqual(['berechne', 'λ', '计算']);
+    expect(result.functions[0]!.params.map((p) => p.name)).toEqual(['größe']);
+    expect(result.classes.map((c) => [c.name, c.extends])).toEqual([['Größe', 'Ñs.Base']]);
+    expect(result.interfaces[0]!.properties.map((p) => p.name)).toEqual(['größe']);
+    expect(result.types.map((t) => t.name)).toEqual(['Wört']);
+    expect(result.enums[0]!.members).toEqual(['Grün']);
+    expect(result.constants.map((c) => c.name)).toEqual(['MÄX']);
+    expect(parser.parse('export const Über = () => <div />;\n', 'test.tsx').components?.map((c) => c.name)).toEqual(['Über']);
+  });
+
+  it('ends an expression-bodied arrow at the end of its statement', () => {
+    const locs = (code: string): string[] => parser.parse(code, 'test.ts').functions.map((f) => `${f.name}@${f.loc}`);
+    expect(locs('export const plain = (x: number) => x;\nexport function f() {\n  return 1;\n}\n')).toEqual(['plain@1', 'f@3']);
+    expect(locs('export const last = (x: number) => x;\n')).toEqual(['last@1']);
+    expect(locs('export const noSemi = (x: number) =>\n  x * 2\n')).toEqual(['noSemi@2']);
+    expect(
+      locs('export const ids = (xs: Item[]) =>\n  xs\n    .filter(Boolean)\n    .map((x) => x.id)\nexport function h() {}\n'),
+    ).toEqual(['ids@4', 'h@1']);
+    expect(locs('export const obj = (x: number) => ({\n  a: x,\n});\n\nexport function g() {}\n')).toEqual(['obj@3', 'g@1']);
+  });
+
+  it('lists an arrow whose body starts on the next line as a function', () => {
+    const result = parser.parse('export const ids = (xs: Item[]) =>\n  xs.map((x) => x.id);\n', 'test.ts');
+    expect(result.functions.map((f) => [f.name, f.loc])).toEqual([['ids', 2]]);
+    expect(result.constants).toEqual([]);
+  });
+});

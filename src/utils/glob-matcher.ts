@@ -5,11 +5,26 @@
  * @module
  */
 
+import { ConfigError } from '../errors.js';
+
+/**
+ * Whether a pattern is anchored to the directory of its ignore file
+ * (gitignore): it starts with `/` or has a `/` before its last character.
+ * Only slash-free patterns (`dist`, `*.log`, `build/`) match at any depth.
+ *
+ * @param pattern - Gitignore-style glob pattern (without `!`)
+ * @returns True if the pattern only matches relative to its base directory
+ */
+export function isAnchoredPattern(pattern: string): boolean {
+  return pattern.replace(/\/+$/, '').includes('/');
+}
+
 /**
  * Convert a gitignore-style glob pattern to a RegExp.
  *
  * @param pattern - Gitignore-style glob pattern
  * @returns Compiled RegExp for matching
+ * @throws {ConfigError} If the pattern does not compile (e.g. `foo[\`)
  *
  * @example
  * ```typescript
@@ -21,9 +36,10 @@
 export function globToRegex(pattern: string): RegExp {
   let p = pattern;
 
-  // A leading slash anchors the pattern to the scan root (gitignore semantics).
-  const anchored = p.startsWith('/');
-  if (anchored) {
+  // A leading or middle slash anchors the pattern to the scan root (gitignore
+  // semantics); `**/x` stays matchable at any depth through its `**/`.
+  const anchored = isAnchoredPattern(p);
+  if (p.startsWith('/')) {
     p = p.replace(/^\/+/, '');
   }
 
@@ -87,7 +103,11 @@ export function globToRegex(pattern: string): RegExp {
     }
   }
 
-  return new RegExp((anchored ? '^' : '^(?:.*[/\\\\])?') + regex + '$', 'i');
+  try {
+    return new RegExp((anchored ? '^' : '^(?:.*[/\\\\])?') + regex + '$', 'i');
+  } catch (err) {
+    throw new ConfigError(`Invalid ignore pattern "${pattern}": ${(err as Error).message}`, { pattern });
+  }
 }
 
 /**
@@ -126,7 +146,7 @@ export function matchGlob(filePath: string, pattern: string): boolean {
   // 'node_modules/foo/bar.js' or 'src/node_modules/pkg/index.js').
   if (!/[*?[\]]/.test(pattern)) {
     const clean = pattern.replace(/\/$/, '');
-    if (clean.startsWith('/')) {
+    if (isAnchoredPattern(clean)) {
       // Anchored: only the path itself or anything below it, from the root.
       const anchoredPath = clean.replace(/^\/+/, '');
       return normalized === anchoredPath || normalized.startsWith(anchoredPath + '/');
