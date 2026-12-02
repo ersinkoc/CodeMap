@@ -155,7 +155,7 @@ export function Languages() {
     <div className="max-w-4xl mx-auto px-4 sm:px-6 lg:px-8 py-12">
       <h1 className="text-4xl font-bold text-white mb-4">Supported Languages</h1>
       <p className="text-lg text-slate-300 mb-8">
-        CodeMap 0.3.5 has parsers for 11 languages. The language is chosen by file extension; files with any other
+        CodeMap 0.4.0 has parsers for 11 languages. The language is chosen by file extension; files with any other
         extension are not scanned unless a{' '}
         <Link to="/docs/api" className="text-sky-400 hover:text-sky-300">custom parser</Link> is registered for it.
         Parsers for languages that occur in the scanned tree are loaded automatically.
