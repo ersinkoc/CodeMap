@@ -2,6 +2,8 @@
 
 ## [Unreleased]
 
+## [0.5.1] - 2026-12-02
+
 ### Documentation
 
 - README "Simple API" example compiles: it declared `const map` twice in one scope (TypeScript error TS2451); the scan with options is now `jsonMap`. The Quick Start output sample shows the class line with its line count (`◆ UserService ← BaseService (95L)`) and the reverse dependencies in the sorted order the map prints them.
