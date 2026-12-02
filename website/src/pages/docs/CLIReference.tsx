@@ -175,7 +175,7 @@ const options = [
     ),
   },
   { flag: '--help, -h', description: <>Prints the help text and exits.</> },
-  { flag: '--version, -v', description: <>Prints the version (<code className="text-sky-400">0.4.0</code>) and exits.</> },
+  { flag: '--version, -v', description: <>Prints the version (<code className="text-sky-400">0.5.0</code>) and exits.</> },
 ]
 
 export function CLIReference() {
