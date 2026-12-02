@@ -113,11 +113,11 @@ function parseDartParams(paramsStr: string): ParamInfo[] {
  */
 function parseOneDartParam(rawParam: string, defaultValue: string | undefined, isOptional: boolean): ParamInfo | null {
   // Leading annotations: `@Deprecated('x') int a`
-  const raw = rawParam.replace(/^(?:@\w+(?:\([^)]*\))?\s+)+/, '');
+  const raw = rawParam.replace(/^(?:@[\w$]+(?:\([^)]*\))?\s+)+/u, '');
   if (!raw) return null;
 
   // Function type param: void Function(int) name
-  const funcMatch = raw.match(/^(.+\bFunction\b[^)]*\))\s+(\w+)$/);
+  const funcMatch = raw.match(/^(.+\bFunction\b[^)]*\))\s+([\w$]+)$/u);
   if (funcMatch) {
     return {
       name: funcMatch[2]!,
@@ -128,7 +128,7 @@ function parseOneDartParam(rawParam: string, defaultValue: string | undefined, i
   }
 
   // Type name (records too: `(int, String) pair`)
-  const typedMatch = raw.match(/^([\w<>,.\s?()]+)\s+(\w+)$/);
+  const typedMatch = raw.match(/^([\w$<>,.\s?()]+)\s+([\w$]+)$/u);
   if (typedMatch) {
     return {
       name: typedMatch[2]!,
@@ -139,7 +139,7 @@ function parseOneDartParam(rawParam: string, defaultValue: string | undefined, i
   }
 
   // Just a name (no type annotation)
-  if (/^\w+$/.test(raw)) {
+  if (/^[\w$]+$/u.test(raw)) {
     return {
       name: raw,
       type: 'dynamic',
@@ -169,9 +169,9 @@ function extractClassMembers(
     if (!trimmed) continue;
 
     // ─── Decorators/annotations ────────────────────────
-    const annoMatch = trimmed.match(/^@(\w+)/);
-    if (annoMatch && !trimmed.match(/^@\w+.*\b(class|mixin|enum)\b/)) {
-      if (/^@\w+(\s*\(.*\))?\s*$/.test(trimmed)) {
+    const annoMatch = trimmed.match(/^@([\w$]+)/u);
+    if (annoMatch && !trimmed.match(/^@[\w$]+.*\b(class|mixin|enum)\b/u)) {
+      if (/^@[\w$]+(\s*\(.*\))?\s*$/u.test(trimmed)) {
         pendingDecorators.push(annoMatch[1]!);
         continue;
       }
@@ -179,7 +179,7 @@ function extractClassMembers(
 
     // ─── Factory constructor ───────────────────────────
     const factoryMatch = trimmed.match(
-      /^factory\s+(\w+)(?:\.(\w+))?\s*\(/,
+      /^factory\s+([\w$]+)(?:\.([\w$]+))?\s*\(/u,
     );
     if (factoryMatch) {
       const name = factoryMatch[2]
@@ -207,7 +207,8 @@ function extractClassMembers(
 
     // ─── Named constructor: ClassName.name(...) ─────────
     const namedCtorMatch = trimmed.match(
-      new RegExp(`^${className}\\.(\\w+)\\s*\\(`),
+      // `$` is an identifier character in Dart and a regex anchor: escape it
+      new RegExp(`^${className.replace(/\$/g, '\\$')}\\.([\\w$]+)\\s*\\(`),
     );
     if (namedCtorMatch) {
       const name = `${className}.${namedCtorMatch[1]!}`;
@@ -233,7 +234,7 @@ function extractClassMembers(
 
     // ─── Default constructor: ClassName(...) ──────────────
     const ctorMatch = trimmed.match(
-      new RegExp(`^${className}\\s*\\(`),
+      new RegExp(`^${className.replace(/\$/g, '\\$')}\\s*\\(`),
     );
     if (ctorMatch) {
       const endLine = trimmed.includes(';') ? i : findBlockEnd(bodyLines, i);
@@ -258,7 +259,7 @@ function extractClassMembers(
 
     // ─── Getter/setter (must be checked before methods) ──
     const getterMatch = trimmed.match(
-      /^(static\s+)?(?:[\w<>?,\s]+\s+)?get\s+(\w+)/,
+      /^(static\s+)?(?:[\w$<>?,\s]+\s+)?get\s+([\w$]+)/u,
     );
     if (getterMatch) {
       const name = getterMatch[2]!;
@@ -279,7 +280,7 @@ function extractClassMembers(
     }
 
     const setterMatch = trimmed.match(
-      /^(static\s+)?set\s+(\w+)\s*\(/,
+      /^(static\s+)?set\s+([\w$]+)\s*\(/u,
     );
     if (setterMatch) {
       const name = setterMatch[2]!;
@@ -303,7 +304,7 @@ function extractClassMembers(
 
     // ─── Methods (static/instance) ─────────────────────
     const methodMatch = trimmed.match(
-      /^(static\s+)?(?:Future<[^>]*>\s+|Stream<[^>]*>\s+|void\s+|[\w<>?,\s]+\s+)(\w+)\s*\(/,
+      /^(static\s+)?(?:Future<[^>]*>\s+|Stream<[^>]*>\s+|void\s+|[\w$<>?,\s]+\s+)([\w$]+)\s*\(/u,
     );
     if (methodMatch && !trimmed.startsWith('final ') && !trimmed.startsWith('const ') && !trimmed.startsWith('var ') && !trimmed.startsWith('late ')) {
       const isStatic = !!methodMatch[1];
@@ -342,7 +343,7 @@ function extractClassMembers(
 
     // ─── Field declarations ────────────────────────────
     const fieldMatch = trimmed.match(
-      /^(static\s+)?(final\s+|const\s+|late\s+(?:final\s+)?|var\s+)?([\w<>?,\s]+?)\s+(\w+)\s*(?:=\s*.+?)?\s*;$/,
+      /^(static\s+)?(final\s+|const\s+|late\s+(?:final\s+)?|var\s+)?([\w$<>?,\s]+?)\s+([\w$]+)\s*(?:=\s*.+?)?\s*;$/u,
     );
     if (fieldMatch) {
       const isStatic = !!fieldMatch[1];
@@ -391,7 +392,7 @@ function extractDartEnumMembers(bodyLines: readonly string[]): string[] {
     if (trimmed === ';') break;
 
     // Match enum value name (possibly with arguments)
-    const memberMatch = trimmed.match(/^(\w+)\s*(?:\(.*?\))?\s*[,;]?\s*$/);
+    const memberMatch = trimmed.match(/^([\w$]+)\s*(?:\(.*?\))?\s*[,;]?\s*$/u);
     if (memberMatch) {
       // Skip if it looks like a method or constructor declaration
       if (trimmed.includes('(') && trimmed.includes(')') && trimmed.includes('{')) break;
@@ -466,18 +467,18 @@ function extractDartReturnType(line: string, isStatic: boolean): string {
   if (isStatic) cleaned = cleaned.replace(/^static\s+/, '');
 
   // Future<Type>
-  const futureMatch = cleaned.match(/^(Future<.+?>)\s+\w+\s*\(/);
+  const futureMatch = cleaned.match(/^(Future<.+?>)\s+[\w$]+\s*\(/u);
   if (futureMatch) return truncateType(simplifyType(futureMatch[1]!));
 
   // Stream<Type>
-  const streamMatch = cleaned.match(/^(Stream<.+?>)\s+\w+\s*\(/);
+  const streamMatch = cleaned.match(/^(Stream<.+?>)\s+[\w$]+\s*\(/u);
   if (streamMatch) return truncateType(simplifyType(streamMatch[1]!));
 
   // void
   if (cleaned.startsWith('void ')) return 'void';
 
   // Type name(
-  const typeMatch = cleaned.match(/^([\w<>?,\s]+?)\s+\w+\s*\(/);
+  const typeMatch = cleaned.match(/^([\w$<>?,\s]+?)\s+[\w$]+\s*\(/u);
   return typeMatch ? truncateType(simplifyType(typeMatch[1]!)) : 'void';
 }
 
@@ -510,9 +511,9 @@ function parseDart(content: string, filePath: string): FileAnalysis {
     if (!trimmed) continue;
 
     // ─── Annotations ──────────────────────────────────
-    const annoMatch = trimmed.match(/^@(\w+)/);
-    if (annoMatch && !trimmed.match(/^@\w+.*\b(class|mixin|enum|extension)\b/)) {
-      if (/^@\w+(\s*\(.*\))?\s*$/.test(trimmed)) {
+    const annoMatch = trimmed.match(/^@([\w$]+)/u);
+    if (annoMatch && !trimmed.match(/^@[\w$]+.*\b(class|mixin|enum|extension)\b/u)) {
+      if (/^@[\w$]+(\s*\(.*\))?\s*$/u.test(trimmed)) {
         pendingDecorators.push(annoMatch[1]!);
         continue;
       }
@@ -555,11 +556,11 @@ function parseDart(content: string, filePath: string): FileAnalysis {
     }
 
     // ─── Typedef ──────────────────────────────────────
-    const typedefMatch = trimmed.match(/^typedef\s+(\w+)/);
+    const typedefMatch = trimmed.match(/^typedef\s+([\w$]+)/u);
     if (typedefMatch) {
       const name = typedefMatch[1]!;
       // Extract the full type definition
-      const defMatch = trimmed.match(/^typedef\s+\w+(?:<(?:[^<>]|<(?:[^<>]|<(?:[^<>]|<[^<>]*>)*>)*>)*>)?\s*=\s*(.+?)\s*;$/);
+      const defMatch = trimmed.match(/^typedef\s+[\w$]+(?:<(?:[^<>]|<(?:[^<>]|<(?:[^<>]|<[^<>]*>)*>)*>)*>)?\s*=\s*(.+?)\s*;$/u);
       const typeStr = defMatch ? defMatch[1]! : 'unknown';
 
       types.push({
@@ -572,7 +573,7 @@ function parseDart(content: string, filePath: string): FileAnalysis {
     }
 
     // ─── Enum ─────────────────────────────────────────
-    const enumMatch = trimmed.match(/^enum\s+(\w+)/);
+    const enumMatch = trimmed.match(/^enum\s+([\w$]+)/u);
     if (enumMatch) {
       const name = enumMatch[1]!;
       const endLine = findBlockEnd(lines, i);
@@ -590,7 +591,7 @@ function parseDart(content: string, filePath: string): FileAnalysis {
     }
 
     // ─── Mixin ────────────────────────────────────────
-    const mixinMatch = trimmed.match(/^mixin\s+(\w+)(?:\s+on\s+(.+?))?\s*\{/);
+    const mixinMatch = trimmed.match(/^mixin\s+([\w$]+)(?:\s+on\s+(.+?))?\s*\{/u);
     if (mixinMatch) {
       const name = mixinMatch[1]!;
       const onStr = mixinMatch[2];
@@ -613,7 +614,7 @@ function parseDart(content: string, filePath: string): FileAnalysis {
     }
 
     // ─── Extension ────────────────────────────────────
-    const extensionMatch = trimmed.match(/^extension\s+(?:(\w+)\s+)?on\s+(.+?)\s*\{/);
+    const extensionMatch = trimmed.match(/^extension\s+(?:([\w$]+)\s+)?on\s+(.+?)\s*\{/u);
     if (extensionMatch) {
       const name = extensionMatch[1] ?? '_anonymous';
       const endLine = findBlockEnd(lines, i);
@@ -635,7 +636,7 @@ function parseDart(content: string, filePath: string): FileAnalysis {
 
     // ─── Classes (abstract, sealed, base, final, interface) ─
     const classMatch = trimmed.match(
-      /^(abstract\s+|sealed\s+)?(base\s+|final\s+|interface\s+)?class\s+(\w+)(?:<(?:[^<>]|<(?:[^<>]|<(?:[^<>]|<[^<>]*>)*>)*>)*>)?(?:\s+extends\s+([\w.]+(?:\s*<(?:[^<>]|<(?:[^<>]|<(?:[^<>]|<[^<>]*>)*>)*>)*>)?))?(?:\s+with\s+(.+?))?(?:\s+implements\s+(.+?))?\s*\{/,
+      /^(abstract\s+|sealed\s+)?(base\s+|final\s+|interface\s+)?class\s+([\w$]+)(?:<(?:[^<>]|<(?:[^<>]|<(?:[^<>]|<[^<>]*>)*>)*>)*>)?(?:\s+extends\s+([\w$.]+(?:\s*<(?:[^<>]|<(?:[^<>]|<(?:[^<>]|<[^<>]*>)*>)*>)*>)?))?(?:\s+with\s+(.+?))?(?:\s+implements\s+(.+?))?\s*\{/u,
     );
     if (classMatch) {
       const isAbstract = !!classMatch[1]?.includes('abstract');
@@ -675,7 +676,7 @@ function parseDart(content: string, filePath: string): FileAnalysis {
 
     // ─── Top-level constants ──────────────────────────
     const constFieldMatch = trimmed.match(
-      /^(final|const|var|late\s+final|late)\s+(?:([\w<>?,\s]+)\s+)?(\w+)\s*=\s*.+;\s*$/,
+      /^(final|const|var|late\s+final|late)\s+(?:([\w$<>?,\s]+)\s+)?([\w$]+)\s*=\s*.+;\s*$/u,
     );
     if (constFieldMatch) {
       const modifier = constFieldMatch[1]!;
@@ -695,7 +696,7 @@ function parseDart(content: string, filePath: string): FileAnalysis {
 
     // ─── Top-level functions ──────────────────────────
     const funcMatch = trimmed.match(
-      /^(?:Future<[^>]*>\s+|Stream<[^>]*>\s+|void\s+|[\w<>?,\s]+\s+)(\w+)\s*\(/,
+      /^(?:Future<[^>]*>\s+|Stream<[^>]*>\s+|void\s+|[\w$<>?,\s]+\s+)([\w$]+)\s*\(/u,
     );
     if (funcMatch) {
       const name = funcMatch[1]!;

@@ -78,7 +78,7 @@ function parseSwiftParams(paramsStr: string): ParamInfo[] {
   for (const seg of segments) {
     // [label] name: [inout] Type [= default]
     const match = seg.match(
-      /^(?:(\w+)\s+)?(\w+)\s*:\s*(?:inout\s+)?(.+?)(?:\s*=\s*.*)?$/,
+      /^(?:(\p{XID_Continue}+)\s+)?(\p{XID_Continue}+)\s*:\s*(?:inout\s+)?(.+?)(?:\s*=\s*.*)?$/u,
     );
     if (match) {
       const name = match[2]!;
@@ -122,8 +122,8 @@ function extractSwiftMethods(bodyLines: readonly string[]): FunctionInfo[] {
     if (!trimmed) continue;
 
     // Collect attributes/decorators
-    const attrMatch = trimmed.match(/^@(\w+)/);
-    if (attrMatch && trimmed.match(/^@\w+(\s*\(.*\))?\s*$/)) {
+    const attrMatch = trimmed.match(/^@(\p{XID_Continue}+)/u);
+    if (attrMatch && trimmed.match(/^@\p{XID_Continue}+(\s*\(.*\))?\s*$/u)) {
       pendingAnnotations.push(attrMatch[1]!);
       continue;
     }
@@ -182,7 +182,8 @@ function extractSwiftMethods(bodyLines: readonly string[]): FunctionInfo[] {
     // func
     const funcMatch = trimmed.match(
       new RegExp(
-        `^${ACCESS_PREFIX}(?:(static|class)\\s+)?(?:override\\s+)?(?:mutating\\s+)?func\\s+(\\w+)\\s*\\(((?:[^()]|\\((?:[^()]|\\([^()]*\\))*\\))*)\\)\\s*(.*)`,
+        `^${ACCESS_PREFIX}(?:(static|class)\\s+)?(?:override\\s+)?(?:mutating\\s+)?func\\s+(\\p{XID_Continue}+)\\s*\\(((?:[^()]|\\((?:[^()]|\\([^()]*\\))*\\))*)\\)\\s*(.*)`,
+        'u',
       ),
     );
     if (funcMatch) {
@@ -233,7 +234,8 @@ function extractSwiftProperties(bodyLines: readonly string[]): PropertyInfo[] {
 
     const propMatch = trimmed.match(
       new RegExp(
-        `^${ACCESS_PREFIX}(?:static\\s+)?(?:lazy\\s+)?(let|var)\\s+(\\w+)\\s*(?::\\s*([^={\n]+?))?(?:\\s*=.*)?(?:\\s*$|\\s*\\{)`,
+        `^${ACCESS_PREFIX}(?:static\\s+)?(?:lazy\\s+)?(let|var)\\s+(\\p{XID_Continue}+)\\s*(?::\\s*([^={\n]+?))?(?:\\s*=.*)?(?:\\s*$|\\s*\\{)`,
+        'u',
       ),
     );
     if (propMatch) {
@@ -280,7 +282,7 @@ function extractProtocolMethods(bodyLines: readonly string[]): FunctionInfo[] {
 
     // func
     const funcMatch = trimmed.match(
-      /^(?:(?:static|class)\s+)?(?:mutating\s+)?func\s+(\w+)\s*\(((?:[^()]|\((?:[^()]|\([^()]*\))*\))*)\)\s*(.*)/,
+      /^(?:(?:static|class)\s+)?(?:mutating\s+)?func\s+(\p{XID_Continue}+)\s*\(((?:[^()]|\((?:[^()]|\([^()]*\))*\))*)\)\s*(.*)/u,
     );
     if (funcMatch) {
       const isMutating = trimmed.includes('mutating');
@@ -317,7 +319,7 @@ function extractProtocolProperties(bodyLines: readonly string[]): PropertyInfo[]
 
     // var name: Type { get set }
     const propMatch = trimmed.match(
-      /^(?:static\s+)?(var|let)\s+(\w+)\s*:\s*([^{]+?)(?:\s*\{.*)?$/,
+      /^(?:static\s+)?(var|let)\s+(\p{XID_Continue}+)\s*:\s*([^{]+?)(?:\s*\{.*)?$/u,
     );
     if (propMatch) {
       const isLet = propMatch[1] === 'let';
@@ -360,20 +362,20 @@ function parseSwift(content: string, filePath: string): FileAnalysis {
     if (!trimmed) continue;
 
     // ─── Attributes / decorators ──────────────────────────
-    const attrMatch = trimmed.match(/^@(\w+)/);
+    const attrMatch = trimmed.match(/^@(\p{XID_Continue}+)/u);
     if (
       attrMatch &&
       !trimmed.match(
-        /^@\w+.*\b(class|struct|enum|protocol|func|extension|var|let|init)\b/,
+        /^@\p{XID_Continue}+.*\b(class|struct|enum|protocol|func|extension|var|let|init)\b/u,
       ) &&
-      trimmed.match(/^@\w+(\s*\(.*\))?\s*$/)
+      trimmed.match(/^@\p{XID_Continue}+(\s*\(.*\))?\s*$/u)
     ) {
       pendingAnnotations.push(attrMatch[1]!);
       continue;
     }
 
     // ─── Imports ──────────────────────────────────────────
-    const importMatch = trimmed.match(/^import\s+(\w+)/);
+    const importMatch = trimmed.match(/^import\s+(\p{XID_Continue}+)/u);
     if (importMatch) {
       const name = importMatch[1]!;
       // Standard Apple frameworks are external
@@ -402,7 +404,8 @@ function parseSwift(content: string, filePath: string): FileAnalysis {
     // ─── Typealias ────────────────────────────────────────
     const typealiasMatch = trimmed.match(
       new RegExp(
-        `^${ACCESS_PREFIX}typealias\\s+(\\w+)\\s*=\\s*(.+)`,
+        `^${ACCESS_PREFIX}typealias\\s+(\\p{XID_Continue}+)\\s*=\\s*(.+)`,
+        'u',
       ),
     );
     if (typealiasMatch) {
@@ -419,7 +422,8 @@ function parseSwift(content: string, filePath: string): FileAnalysis {
     // ─── Protocol ─────────────────────────────────────────
     const protocolMatch = trimmed.match(
       new RegExp(
-        `^${ACCESS_PREFIX}protocol\\s+(\\w+)(?:\\s*:\\s*(.+?))?\\s*\\{`,
+        `^${ACCESS_PREFIX}protocol\\s+(\\p{XID_Continue}+)(?:\\s*:\\s*(.+?))?\\s*\\{`,
+        'u',
       ),
     );
     if (protocolMatch) {
@@ -450,7 +454,8 @@ function parseSwift(content: string, filePath: string): FileAnalysis {
     // ─── Extension ────────────────────────────────────────
     const extensionMatch = trimmed.match(
       new RegExp(
-        `^${ACCESS_PREFIX}extension\\s+(\\w+)(?:\\s*:\\s*(.+?))?\\s*\\{`,
+        `^${ACCESS_PREFIX}extension\\s+(\\p{XID_Continue}+)(?:\\s*:\\s*(.+?))?\\s*\\{`,
+        'u',
       ),
     );
     if (extensionMatch) {
@@ -481,7 +486,8 @@ function parseSwift(content: string, filePath: string): FileAnalysis {
     // ─── Enum ─────────────────────────────────────────────
     const enumMatch = trimmed.match(
       new RegExp(
-        `^${ACCESS_PREFIX}(?:indirect\\s+)?enum\\s+(\\w+)(?:<(?:[^<>]|<(?:[^<>]|<(?:[^<>]|<[^<>]*>)*>)*>)*>)?(?:\\s*:\\s*(.+?))?\\s*\\{`,
+        `^${ACCESS_PREFIX}(?:indirect\\s+)?enum\\s+(\\p{XID_Continue}+)(?:<(?:[^<>]|<(?:[^<>]|<(?:[^<>]|<[^<>]*>)*>)*>)*>)?(?:\\s*:\\s*(.+?))?\\s*\\{`,
+        'u',
       ),
     );
     if (enumMatch) {
@@ -533,7 +539,8 @@ function parseSwift(content: string, filePath: string): FileAnalysis {
     // ─── Struct ───────────────────────────────────────────
     const structMatch = trimmed.match(
       new RegExp(
-        `^${ACCESS_PREFIX}struct\\s+(\\w+)(?:<(?:[^<>]|<(?:[^<>]|<(?:[^<>]|<[^<>]*>)*>)*>)*>)?(?:\\s*:\\s*(.+?))?\\s*\\{`,
+        `^${ACCESS_PREFIX}struct\\s+(\\p{XID_Continue}+)(?:<(?:[^<>]|<(?:[^<>]|<(?:[^<>]|<[^<>]*>)*>)*>)*>)?(?:\\s*:\\s*(.+?))?\\s*\\{`,
+        'u',
       ),
     );
     if (structMatch) {
@@ -564,7 +571,8 @@ function parseSwift(content: string, filePath: string): FileAnalysis {
     // ─── Class ────────────────────────────────────────────
     const classMatch = trimmed.match(
       new RegExp(
-        `^${ACCESS_PREFIX}(?:final\\s+)?class\\s+(\\w+)(?:<(?:[^<>]|<(?:[^<>]|<(?:[^<>]|<[^<>]*>)*>)*>)*>)?(?:\\s*:\\s*(.+?))?\\s*\\{`,
+        `^${ACCESS_PREFIX}(?:final\\s+)?class\\s+(\\p{XID_Continue}+)(?:<(?:[^<>]|<(?:[^<>]|<(?:[^<>]|<[^<>]*>)*>)*>)*>)?(?:\\s*:\\s*(.+?))?\\s*\\{`,
+        'u',
       ),
     );
     if (classMatch) {
@@ -641,7 +649,8 @@ function parseSwift(content: string, filePath: string): FileAnalysis {
     // ─── Top-level function ───────────────────────────────
     const funcMatch = trimmed.match(
       new RegExp(
-        `^${ACCESS_PREFIX}(?:(?:static|class)\\s+)?(?:override\\s+)?(?:mutating\\s+)?func\\s+(\\w+)\\s*\\(((?:[^()]|\\((?:[^()]|\\([^()]*\\))*\\))*)\\)\\s*(.*)`,
+        `^${ACCESS_PREFIX}(?:(?:static|class)\\s+)?(?:override\\s+)?(?:mutating\\s+)?func\\s+(\\p{XID_Continue}+)\\s*\\(((?:[^()]|\\((?:[^()]|\\([^()]*\\))*\\))*)\\)\\s*(.*)`,
+        'u',
       ),
     );
     if (funcMatch) {
@@ -678,7 +687,8 @@ function parseSwift(content: string, filePath: string): FileAnalysis {
     // ─── Top-level let/var ────────────────────────────────
     const constMatch = trimmed.match(
       new RegExp(
-        `^${ACCESS_PREFIX}(?:static\\s+)?(?:lazy\\s+)?(let|var)\\s+(\\w+)\\s*(?::\\s*(\\S+))?\\s*=`,
+        `^${ACCESS_PREFIX}(?:static\\s+)?(?:lazy\\s+)?(let|var)\\s+(\\p{XID_Continue}+)\\s*(?::\\s*(\\S+))?\\s*=`,
+        'u',
       ),
     );
     if (constMatch) {

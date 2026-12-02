@@ -841,3 +841,39 @@ describe('TypeScript parser: Unicode identifiers and expression-bodied arrows', 
     expect(result.constants).toEqual([]);
   });
 });
+
+describe('TypeScript parser: return types', () => {
+  const parser = getParser();
+
+  it('lists an arrow with a multi-line return type as a function', () => {
+    const result = parser.parse('export const m = (): Map<\n  string,\n  number\n> => new Map();\nexport function after() {}\n', 'test.ts');
+    expect(result.functions.map((f) => [f.name, f.loc])).toEqual([
+      ['m', 4],
+      ['after', 1],
+    ]);
+    expect(result.constants).toEqual([]);
+    expect(result.functions[0]!.returnType.replace(/\s+/g, '')).toBe('Map<string,number>');
+  });
+
+  it('reads an arrow return type that contains =>', () => {
+    const result = parser.parse(
+      'export const f = (): Promise<(x: number) => void> => g;\nexport const c = (cb: () => void): number => 1;\nexport const u = (cb: () => void) => 1;\n',
+      'test.ts',
+    );
+    expect(result.functions.map((f) => [f.name, f.returnType])).toEqual([
+      ['f', 'Promise<(x: number) => void>'],
+      ['c', 'number'],
+      ['u', 'void'],
+    ]);
+  });
+
+  it('reads a return type written on the line after the parameters', () => {
+    const result = parser.parse('export const f = (a: number)\n  : string => String(a);\n', 'test.ts');
+    expect(result.functions.map((f) => [f.name, f.returnType, f.loc])).toEqual([['f', 'string', 2]]);
+  });
+
+  it('ends a body-less declaration return type at its semicolon', () => {
+    const result = parser.parse('export declare function h(): void;\nexport const x = call(\n  1,\n);\n', 'test.ts');
+    expect(result.functions.map((f) => [f.name, f.returnType])).toEqual([['h', 'void']]);
+  });
+});

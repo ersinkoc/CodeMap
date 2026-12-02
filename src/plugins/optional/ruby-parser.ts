@@ -100,28 +100,28 @@ function parseRubyParams(paramsStr: string): ParamInfo[] {
     if (!s) continue;
 
     // &block
-    const blockMatch = s.match(/^&(\w+)$/);
+    const blockMatch = s.match(/^&([\w\u0080-\u{10FFFF}]+)$/u);
     if (blockMatch) {
       params.push({ name: '&' + blockMatch[1]!, type: 'block' });
       continue;
     }
 
     // **kwargs
-    const doubleMatch = s.match(/^(\*\*\w+)/);
+    const doubleMatch = s.match(/^(\*\*[\w\u0080-\u{10FFFF}]+)/u);
     if (doubleMatch) {
       params.push({ name: doubleMatch[1]!, type: 'Hash' });
       continue;
     }
 
     // *args
-    const splatMatch = s.match(/^(\*\w+)/);
+    const splatMatch = s.match(/^(\*[\w\u0080-\u{10FFFF}]+)/u);
     if (splatMatch) {
       params.push({ name: splatMatch[1]!, type: 'Array' });
       continue;
     }
 
     // name: default (keyword arg)
-    const keywordMatch = s.match(/^(\w+):\s*(.+)$/);
+    const keywordMatch = s.match(/^([\w\u0080-\u{10FFFF}]+):\s*(.+)$/u);
     if (keywordMatch) {
       params.push({
         name: keywordMatch[1]!,
@@ -133,14 +133,14 @@ function parseRubyParams(paramsStr: string): ParamInfo[] {
     }
 
     // name: (required keyword arg)
-    const requiredKeywordMatch = s.match(/^(\w+):$/);
+    const requiredKeywordMatch = s.match(/^([\w\u0080-\u{10FFFF}]+):$/u);
     if (requiredKeywordMatch) {
       params.push({ name: requiredKeywordMatch[1]!, type: 'unknown' });
       continue;
     }
 
     // name = default (value may be stripped if it was a string literal)
-    const defaultMatch = s.match(/^(\w+)\s*=\s*(.+)$/);
+    const defaultMatch = s.match(/^([\w\u0080-\u{10FFFF}]+)\s*=\s*(.+)$/u);
     if (defaultMatch) {
       params.push({
         name: defaultMatch[1]!,
@@ -152,7 +152,7 @@ function parseRubyParams(paramsStr: string): ParamInfo[] {
     }
 
     // name = (default stripped — string literal was removed by comment stripper)
-    const strippedDefaultMatch = s.match(/^(\w+)\s*=\s*$/);
+    const strippedDefaultMatch = s.match(/^([\w\u0080-\u{10FFFF}]+)\s*=\s*$/u);
     if (strippedDefaultMatch) {
       params.push({
         name: strippedDefaultMatch[1]!,
@@ -163,7 +163,7 @@ function parseRubyParams(paramsStr: string): ParamInfo[] {
     }
 
     // bare name
-    if (/^\w+$/.test(s)) {
+    if (/^[\w\u0080-\u{10FFFF}]+$/u.test(s)) {
       params.push({ name: s, type: 'unknown' });
     }
   }
@@ -228,7 +228,7 @@ function parseRuby(content: string, filePath: string): FileAnalysis {
     }
 
     // ─── Include / Extend (mixins) ───────────────────────
-    const includeMatch = trimmed.match(/^include\s+(\w+(?:::\w+)*)/);
+    const includeMatch = trimmed.match(/^include\s+([\w\u0080-\u{10FFFF}]+(?:::[\w\u0080-\u{10FFFF}]+)*)/u);
     if (includeMatch) {
       const modName = includeMatch[1]!;
       // If inside a class, track as include; also add as import
@@ -244,7 +244,7 @@ function parseRuby(content: string, filePath: string): FileAnalysis {
       continue;
     }
 
-    const extendMatch = trimmed.match(/^extend\s+(\w+(?:::\w+)*)/);
+    const extendMatch = trimmed.match(/^extend\s+([\w\u0080-\u{10FFFF}]+(?:::[\w\u0080-\u{10FFFF}]+)*)/u);
     if (extendMatch) {
       const modName = extendMatch[1]!;
       const currentClass = classStack.length > 0 ? classStack[classStack.length - 1] : undefined;
@@ -269,7 +269,7 @@ function parseRuby(content: string, filePath: string): FileAnalysis {
     }
 
     // ─── Module declaration ──────────────────────────────
-    const moduleMatch = trimmed.match(/^module\s+(\w+(?:::\w+)*)/);
+    const moduleMatch = trimmed.match(/^module\s+([\w\u0080-\u{10FFFF}]+(?:::[\w\u0080-\u{10FFFF}]+)*)/u);
     if (moduleMatch) {
       const name = moduleMatch[1]!;
       const endLine = findRubyBlockEnd(lines, i);
@@ -288,7 +288,7 @@ function parseRuby(content: string, filePath: string): FileAnalysis {
     }
 
     // ─── Class declaration ───────────────────────────────
-    const classMatch = trimmed.match(/^class\s+(\w+)(?:\s*<\s*(\w+(?:::\w+)*))?/);
+    const classMatch = trimmed.match(/^class\s+([\w\u0080-\u{10FFFF}]+)(?:\s*<\s*([\w\u0080-\u{10FFFF}]+(?:::[\w\u0080-\u{10FFFF}]+)*))?/u);
     if (classMatch) {
       const name = classMatch[1]!;
       const extendsName = classMatch[2];
@@ -346,7 +346,7 @@ function parseRuby(content: string, filePath: string): FileAnalysis {
     }
 
     // ─── Method definition ───────────────────────────────
-    const methodMatch = trimmed.match(/^def\s+(self\.)?(\w+[?!=]?)(?:\s*\((.*)?\))?/);
+    const methodMatch = trimmed.match(/^def\s+(self\.)?([\w\u0080-\u{10FFFF}]+[?!=]?)(?:\s*\((.*)?\))?/u);
     if (methodMatch) {
       const isStatic = !!methodMatch[1];
       const name = methodMatch[2]!;
@@ -377,7 +377,7 @@ function parseRuby(content: string, filePath: string): FileAnalysis {
     }
 
     // ─── Constants (UPPERCASE_NAME = value) ───────────────
-    const constMatch = trimmed.match(/^([A-Z][A-Z0-9_]*)\s*=/);
+    const constMatch = trimmed.match(/^(\p{Lu}[\p{Lu}\p{Nd}_]*)\s*=/u);
     if (constMatch) {
       constants.push({
         name: constMatch[1]!,

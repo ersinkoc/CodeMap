@@ -79,7 +79,7 @@ function parseKotlinParams(paramsStr: string): ParamInfo[] {
     cleaned = cleaned.replace(/^(val|var)\s+/, '');
 
     // name: Type = defaultValue
-    const match = cleaned.match(/^(\w+)\s*:\s*(.+?)(?:\s*=\s*.*)?$/);
+    const match = cleaned.match(/^([\p{L}\p{Nl}\p{Nd}_]+)\s*:\s*(.+?)(?:\s*=\s*.*)?$/u);
     if (match) {
       const hasDefault = cleaned.includes('=');
       params.push({
@@ -122,15 +122,15 @@ function extractKotlinMethods(bodyLines: readonly string[]): FunctionInfo[] {
     if (!trimmed) continue;
 
     // Collect annotations
-    const annoMatch = trimmed.match(/^@(\w+)/);
-    if (annoMatch && trimmed.match(/^@\w+(\s*\(.*\))?\s*$/)) {
+    const annoMatch = trimmed.match(/^@([\p{L}\p{Nl}\p{Nd}_]+)/u);
+    if (annoMatch && trimmed.match(/^@[\p{L}\p{Nl}\p{Nd}_]+(\s*\(.*\))?\s*$/u)) {
       pendingAnnotations.push(annoMatch[1]!);
       continue;
     }
 
     // Method
     const methodMatch = trimmed.match(
-      /^(public\s+|private\s+|internal\s+|protected\s+)?(abstract\s+|override\s+)?(suspend\s+)?(inline\s+)?fun\s+(?:<(?:[^<>]|<(?:[^<>]|<(?:[^<>]|<[^<>]*>)*>)*>)*>\s+)?(?:(\w+(?:<(?:[^<>]|<(?:[^<>]|<(?:[^<>]|<[^<>]*>)*>)*>)*>)?)\.)?(\w+)\s*\(((?:[^()]|\((?:[^()]|\([^()]*\))*\))*)\)\s*(.*)/,
+      /^(public\s+|private\s+|internal\s+|protected\s+)?(abstract\s+|override\s+)?(suspend\s+)?(inline\s+)?fun\s+(?:<(?:[^<>]|<(?:[^<>]|<(?:[^<>]|<[^<>]*>)*>)*>)*>\s+)?(?:([\p{L}\p{Nl}\p{Nd}_]+(?:<(?:[^<>]|<(?:[^<>]|<(?:[^<>]|<[^<>]*>)*>)*>)*>)?)\.)?([\p{L}\p{Nl}\p{Nd}_]+)\s*\(((?:[^()]|\((?:[^()]|\([^()]*\))*\))*)\)\s*(.*)/u,
     );
     if (methodMatch) {
       const vis = parseVisibility(methodMatch[1]);
@@ -177,7 +177,7 @@ function extractKotlinProperties(bodyLines: readonly string[]): PropertyInfo[] {
     if (!trimmed) continue;
 
     const propMatch = trimmed.match(
-      /^(public\s+|private\s+|internal\s+|protected\s+)?(override\s+)?(abstract\s+)?(const\s+)?(val|var)\s+(\w+)\s*(?::\s*([^={\n]+?))?(?:\s*=.*)?(?:\s*$|\s*\{)/,
+      /^(public\s+|private\s+|internal\s+|protected\s+)?(override\s+)?(abstract\s+)?(const\s+)?(val|var)\s+([\p{L}\p{Nl}\p{Nd}_]+)\s*(?::\s*([^={\n]+?))?(?:\s*=.*)?(?:\s*$|\s*\{)/u,
     );
     if (propMatch) {
       const vis = parseVisibility(propMatch[1]);
@@ -208,14 +208,14 @@ function extractKotlinInterfaceMethods(bodyLines: readonly string[]): FunctionIn
     if (!trimmed) continue;
 
     // Collect annotations
-    const annoMatch = trimmed.match(/^@(\w+)/);
-    if (annoMatch && trimmed.match(/^@\w+(\s*\(.*\))?\s*$/)) {
+    const annoMatch = trimmed.match(/^@([\p{L}\p{Nl}\p{Nd}_]+)/u);
+    if (annoMatch && trimmed.match(/^@[\p{L}\p{Nl}\p{Nd}_]+(\s*\(.*\))?\s*$/u)) {
       pendingAnnotations.push(annoMatch[1]!);
       continue;
     }
 
     const methodMatch = trimmed.match(
-      /^(public\s+|private\s+|internal\s+|protected\s+)?(abstract\s+|override\s+)?(suspend\s+)?(inline\s+)?fun\s+(?:<(?:[^<>]|<(?:[^<>]|<(?:[^<>]|<[^<>]*>)*>)*>)*>\s+)?(?:(\w+(?:<(?:[^<>]|<(?:[^<>]|<(?:[^<>]|<[^<>]*>)*>)*>)*>)?)\.)?(\w+)\s*\(((?:[^()]|\((?:[^()]|\([^()]*\))*\))*)\)\s*(.*)/,
+      /^(public\s+|private\s+|internal\s+|protected\s+)?(abstract\s+|override\s+)?(suspend\s+)?(inline\s+)?fun\s+(?:<(?:[^<>]|<(?:[^<>]|<(?:[^<>]|<[^<>]*>)*>)*>)*>\s+)?(?:([\p{L}\p{Nl}\p{Nd}_]+(?:<(?:[^<>]|<(?:[^<>]|<(?:[^<>]|<[^<>]*>)*>)*>)*>)?)\.)?([\p{L}\p{Nl}\p{Nd}_]+)\s*\(((?:[^()]|\((?:[^()]|\([^()]*\))*\))*)\)\s*(.*)/u,
     );
     if (methodMatch) {
       const vis = parseVisibility(methodMatch[1]);
@@ -261,7 +261,7 @@ function extractKotlinInterfaceProperties(bodyLines: readonly string[]): Propert
     if (!trimmed) continue;
 
     const propMatch = trimmed.match(
-      /^(public\s+|private\s+|internal\s+|protected\s+)?(override\s+)?(val|var)\s+(\w+)\s*(?::\s*([^={\n]+?))?(?:\s*$|\s*\{|\s*=)/,
+      /^(public\s+|private\s+|internal\s+|protected\s+)?(override\s+)?(val|var)\s+([\p{L}\p{Nl}\p{Nd}_]+)\s*(?::\s*([^={\n]+?))?(?:\s*$|\s*\{|\s*=)/u,
     );
     if (propMatch) {
       const vis = parseVisibility(propMatch[1]);
@@ -306,20 +306,20 @@ function parseKotlin(content: string, filePath: string): FileAnalysis {
     if (!trimmed) continue;
 
     // ─── Annotations ──────────────────────────────────────
-    const annotationMatch = trimmed.match(/^@(\w+)/);
+    const annotationMatch = trimmed.match(/^@([\p{L}\p{Nl}\p{Nd}_]+)/u);
     if (
       annotationMatch &&
       !trimmed.match(
-        /^@\w+.*\b(class|interface|object|fun|val|var|typealias)\b/,
+        /^@[\p{L}\p{Nl}\p{Nd}_]+.*\b(class|interface|object|fun|val|var|typealias)\b/u,
       ) &&
-      trimmed.match(/^@\w+(\s*\(.*\))?\s*$/)
+      trimmed.match(/^@[\p{L}\p{Nl}\p{Nd}_]+(\s*\(.*\))?\s*$/u)
     ) {
       pendingAnnotations.push(annotationMatch[1]!);
       continue;
     }
 
     // ─── Package declaration ──────────────────────────────
-    const pkgMatch = trimmed.match(/^package\s+([\w.]+)/);
+    const pkgMatch = trimmed.match(/^package\s+([\p{L}\p{Nl}\p{Nd}_.]+)/u);
     if (pkgMatch) {
       packages.push({
         name: pkgMatch[1]!,
@@ -330,7 +330,7 @@ function parseKotlin(content: string, filePath: string): FileAnalysis {
     }
 
     // ─── Imports ──────────────────────────────────────────
-    const importMatch = trimmed.match(/^import\s+([\w.]+)(?:\s+as\s+(\w+))?/);
+    const importMatch = trimmed.match(/^import\s+([\p{L}\p{Nl}\p{Nd}_.]+)(?:\s+as\s+([\p{L}\p{Nl}\p{Nd}_]+))?/u);
     if (importMatch) {
       const from = importMatch[1]!;
       const alias = importMatch[2];
@@ -359,7 +359,7 @@ function parseKotlin(content: string, filePath: string): FileAnalysis {
 
     // ─── Typealias ────────────────────────────────────────
     const typealiasMatch = trimmed.match(
-      /^(public\s+|private\s+|internal\s+|protected\s+)?typealias\s+(\w+)(?:<(?:[^<>]|<(?:[^<>]|<(?:[^<>]|<[^<>]*>)*>)*>)*>)?\s*=\s*(.+)/,
+      /^(public\s+|private\s+|internal\s+|protected\s+)?typealias\s+([\p{L}\p{Nl}\p{Nd}_]+)(?:<(?:[^<>]|<(?:[^<>]|<(?:[^<>]|<[^<>]*>)*>)*>)*>)?\s*=\s*(.+)/u,
     );
     if (typealiasMatch) {
       const vis = parseVisibility(typealiasMatch[1]);
@@ -374,7 +374,7 @@ function parseKotlin(content: string, filePath: string): FileAnalysis {
 
     // ─── Interface ────────────────────────────────────────
     const ifaceMatch = trimmed.match(
-      /^(public\s+|private\s+|internal\s+|protected\s+)?(sealed\s+)?interface\s+(\w+)(?:<([^>]*)>)?(?:\s*:\s*([^{]+))?\s*\{?/,
+      /^(public\s+|private\s+|internal\s+|protected\s+)?(sealed\s+)?interface\s+([\p{L}\p{Nl}\p{Nd}_]+)(?:<([^>]*)>)?(?:\s*:\s*([^{]+))?\s*\{?/u,
     );
     if (ifaceMatch) {
       const vis = parseVisibility(ifaceMatch[1]);
@@ -411,7 +411,7 @@ function parseKotlin(content: string, filePath: string): FileAnalysis {
 
     // ─── Object / Companion Object ────────────────────────
     const objectMatch = trimmed.match(
-      /^(public\s+|private\s+|internal\s+|protected\s+)?(?:companion\s+)?object\s+(\w+)?(?:\s*:\s*([^{]+))?\s*\{?/,
+      /^(public\s+|private\s+|internal\s+|protected\s+)?(?:companion\s+)?object\s+([\p{L}\p{Nl}\p{Nd}_]+)?(?:\s*:\s*([^{]+))?\s*\{?/u,
     );
     if (objectMatch) {
       const vis = parseVisibility(objectMatch[1]);
@@ -449,7 +449,7 @@ function parseKotlin(content: string, filePath: string): FileAnalysis {
 
     // ─── Enum class ───────────────────────────────────────
     const enumClassMatch = trimmed.match(
-      /^(public\s+|private\s+|internal\s+|protected\s+)?enum\s+class\s+(\w+)(?:\s*\([^)]*\))?(?:\s*:\s*([^{]+))?\s*\{?/,
+      /^(public\s+|private\s+|internal\s+|protected\s+)?enum\s+class\s+([\p{L}\p{Nl}\p{Nd}_]+)(?:\s*\([^)]*\))?(?:\s*:\s*([^{]+))?\s*\{?/u,
     );
     if (enumClassMatch) {
       const vis = parseVisibility(enumClassMatch[1]);
@@ -485,7 +485,7 @@ function parseKotlin(content: string, filePath: string): FileAnalysis {
 
     // ─── Class (data/sealed/abstract/open/inner) ──────────
     const classMatch = trimmed.match(
-      /^(public\s+|private\s+|internal\s+|protected\s+)?(abstract\s+|sealed\s+|open\s+|data\s+|inner\s+)?(class)\s+(\w+)(?:<(?:[^<>]|<(?:[^<>]|<(?:[^<>]|<[^<>]*>)*>)*>)*>)?(?:\s*\([^)]*\))?(?:\s*:\s*([^{]+))?\s*\{?/,
+      /^(public\s+|private\s+|internal\s+|protected\s+)?(abstract\s+|sealed\s+|open\s+|data\s+|inner\s+)?(class)\s+([\p{L}\p{Nl}\p{Nd}_]+)(?:<(?:[^<>]|<(?:[^<>]|<(?:[^<>]|<[^<>]*>)*>)*>)*>)?(?:\s*\([^)]*\))?(?:\s*:\s*([^{]+))?\s*\{?/u,
     );
     if (classMatch) {
       const vis = parseVisibility(classMatch[1]);
@@ -535,7 +535,7 @@ function parseKotlin(content: string, filePath: string): FileAnalysis {
 
     // ─── Top-level function ───────────────────────────────
     const funcMatch = trimmed.match(
-      /^(public\s+|private\s+|internal\s+|protected\s+)?(abstract\s+|override\s+)?(suspend\s+)?(inline\s+)?fun\s+(?:<(?:[^<>]|<(?:[^<>]|<(?:[^<>]|<[^<>]*>)*>)*>)*>\s+)?(?:(\w+(?:<(?:[^<>]|<(?:[^<>]|<(?:[^<>]|<[^<>]*>)*>)*>)*>)?)\.)?(\w+)\s*\(((?:[^()]|\((?:[^()]|\([^()]*\))*\))*)\)\s*(.*)/,
+      /^(public\s+|private\s+|internal\s+|protected\s+)?(abstract\s+|override\s+)?(suspend\s+)?(inline\s+)?fun\s+(?:<(?:[^<>]|<(?:[^<>]|<(?:[^<>]|<[^<>]*>)*>)*>)*>\s+)?(?:([\p{L}\p{Nl}\p{Nd}_]+(?:<(?:[^<>]|<(?:[^<>]|<(?:[^<>]|<[^<>]*>)*>)*>)*>)?)\.)?([\p{L}\p{Nl}\p{Nd}_]+)\s*\(((?:[^()]|\((?:[^()]|\([^()]*\))*\))*)\)\s*(.*)/u,
     );
     if (funcMatch) {
       const vis = parseVisibility(funcMatch[1]);
@@ -567,7 +567,7 @@ function parseKotlin(content: string, filePath: string): FileAnalysis {
 
     // ─── Top-level val/var/const val ──────────────────────
     const constMatch = trimmed.match(
-      /^(public\s+|private\s+|internal\s+|protected\s+)?(const\s+)?(val|var)\s+(\w+)\s*(?::\s*(\S+))?\s*=/,
+      /^(public\s+|private\s+|internal\s+|protected\s+)?(const\s+)?(val|var)\s+([\p{L}\p{Nl}\p{Nd}_]+)\s*(?::\s*(\S+))?\s*=/u,
     );
     if (constMatch) {
       const vis = parseVisibility(constMatch[1]);

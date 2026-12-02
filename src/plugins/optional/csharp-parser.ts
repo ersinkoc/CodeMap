@@ -77,12 +77,12 @@ function parseCsharp(content: string, filePath: string): FileAnalysis {
     if (!trimmed) continue;
 
     // ─── Attributes ───────────────────────────────────────
-    const attrMatch = trimmed.match(/^\[(\w+)/);
+    const attrMatch = trimmed.match(/^\[([\p{L}\p{Nl}\p{Nd}\p{Pc}\p{Mn}\p{Mc}\p{Cf}]+)/u);
     if (attrMatch && !trimmed.match(/^\[.*\].*\b(class|interface|struct|record|enum)\b/)) {
       // Standalone attribute line like [Serializable] or [HttpGet("path")]
-      if (trimmed.match(/^\[[\w,\s()"=.]+\]\s*$/)) {
+      if (trimmed.match(/^\[[\p{L}\p{Nl}\p{Nd}\p{Pc}\p{Mn}\p{Mc}\p{Cf},\s()"=.]+\]\s*$/u)) {
         // Extract all attributes from the line: [Attr1, Attr2] or [Attr1][Attr2]
-        const allAttrs = trimmed.matchAll(/\[(\w+)/g);
+        const allAttrs = trimmed.matchAll(/\[([\p{L}\p{Nl}\p{Nd}\p{Pc}\p{Mn}\p{Mc}\p{Cf}]+)/gu);
         for (const a of allAttrs) {
           pendingAttributes.push(a[1]!);
         }
@@ -91,7 +91,7 @@ function parseCsharp(content: string, filePath: string): FileAnalysis {
     }
 
     // ─── Using statements ─────────────────────────────────
-    const usingMatch = trimmed.match(/^using\s+(static\s+)?([\w.]+)\s*;/);
+    const usingMatch = trimmed.match(/^using\s+(static\s+)?([\p{L}\p{Nl}\p{Nd}\p{Pc}\p{Mn}\p{Mc}\p{Cf}.]+)\s*;/u);
     if (usingMatch) {
       // Skip 'using' blocks (e.g. using var x = ...)
       const ns = usingMatch[2]!;
@@ -105,7 +105,7 @@ function parseCsharp(content: string, filePath: string): FileAnalysis {
     }
 
     // ─── Namespace (file-scoped or block-scoped) ──────────
-    const nsFileScopedMatch = trimmed.match(/^namespace\s+([\w.]+)\s*;/);
+    const nsFileScopedMatch = trimmed.match(/^namespace\s+([\p{L}\p{Nl}\p{Nd}\p{Pc}\p{Mn}\p{Mc}\p{Cf}.]+)\s*;/u);
     if (nsFileScopedMatch) {
       packages.push({
         name: nsFileScopedMatch[1]!,
@@ -115,7 +115,7 @@ function parseCsharp(content: string, filePath: string): FileAnalysis {
       continue;
     }
 
-    const nsBlockMatch = trimmed.match(/^namespace\s+([\w.]+)\s*\{/);
+    const nsBlockMatch = trimmed.match(/^namespace\s+([\p{L}\p{Nl}\p{Nd}\p{Pc}\p{Mn}\p{Mc}\p{Cf}.]+)\s*\{/u);
     if (nsBlockMatch) {
       packages.push({
         name: nsBlockMatch[1]!,
@@ -128,7 +128,7 @@ function parseCsharp(content: string, filePath: string): FileAnalysis {
 
     // ─── Interfaces ───────────────────────────────────────
     const ifaceMatch = trimmed.match(
-      /^(?:public\s+|protected\s+|private\s+|internal\s+)?(?:partial\s+)?interface\s+(\w+)(?:<(?:[^<>]|<(?:[^<>]|<(?:[^<>]|<[^<>]*>)*>)*>)*>)?(?:\s*:\s*(.+?))?\s*\{/,
+      /^(?:public\s+|protected\s+|private\s+|internal\s+)?(?:partial\s+)?interface\s+([\p{L}\p{Nl}\p{Nd}\p{Pc}\p{Mn}\p{Mc}\p{Cf}]+)(?:<(?:[^<>]|<(?:[^<>]|<(?:[^<>]|<[^<>]*>)*>)*>)*>)?(?:\s*:\s*(.+?))?\s*\{/u,
     );
     if (ifaceMatch) {
       const endLine = findBlockEnd(lines, i);
@@ -155,7 +155,7 @@ function parseCsharp(content: string, filePath: string): FileAnalysis {
 
     // ─── Records ──────────────────────────────────────────
     const recordMatch = trimmed.match(
-      /^(?:public\s+|protected\s+|private\s+|internal\s+)?(?:partial\s+)?(?:abstract\s+|sealed\s+)?record\s+(struct\s+)?(\w+)(?:<(?:[^<>]|<(?:[^<>]|<(?:[^<>]|<[^<>]*>)*>)*>)*>)?(?:\s*\(([^)]*)\))?(?:\s*:\s*(.+?))?\s*[{;]/,
+      /^(?:public\s+|protected\s+|private\s+|internal\s+)?(?:partial\s+)?(?:abstract\s+|sealed\s+)?record\s+(struct\s+)?([\p{L}\p{Nl}\p{Nd}\p{Pc}\p{Mn}\p{Mc}\p{Cf}]+)(?:<(?:[^<>]|<(?:[^<>]|<(?:[^<>]|<[^<>]*>)*>)*>)*>)?(?:\s*\(([^)]*)\))?(?:\s*:\s*(.+?))?\s*[{;]/u,
     );
     if (recordMatch) {
       const endLine = trimmed.endsWith(';') ? i : findBlockEnd(lines, i);
@@ -202,7 +202,7 @@ function parseCsharp(content: string, filePath: string): FileAnalysis {
 
     // ─── Structs ──────────────────────────────────────────
     const structMatch = trimmed.match(
-      /^(?:public\s+|protected\s+|private\s+|internal\s+)?(?:partial\s+)?(?:readonly\s+)?(?:ref\s+)?struct\s+(\w+)(?:<(?:[^<>]|<(?:[^<>]|<(?:[^<>]|<[^<>]*>)*>)*>)*>)?(?:\s*:\s*(.+?))?\s*\{/,
+      /^(?:public\s+|protected\s+|private\s+|internal\s+)?(?:partial\s+)?(?:readonly\s+)?(?:ref\s+)?struct\s+([\p{L}\p{Nl}\p{Nd}\p{Pc}\p{Mn}\p{Mc}\p{Cf}]+)(?:<(?:[^<>]|<(?:[^<>]|<(?:[^<>]|<[^<>]*>)*>)*>)*>)?(?:\s*:\s*(.+?))?\s*\{/u,
     );
     if (structMatch) {
       const endLine = findBlockEnd(lines, i);
@@ -232,7 +232,7 @@ function parseCsharp(content: string, filePath: string): FileAnalysis {
 
     // ─── Classes ──────────────────────────────────────────
     const classMatch = trimmed.match(
-      /^(?:public\s+|protected\s+|private\s+|internal\s+)?(?:static\s+)?(?:partial\s+)?(?:abstract\s+|sealed\s+)?class\s+(\w+)(?:<(?:[^<>]|<(?:[^<>]|<(?:[^<>]|<[^<>]*>)*>)*>)*>)?(?:\s*\(([^)]*)\))?(?:\s*:\s*(.+?))?\s*\{/,
+      /^(?:public\s+|protected\s+|private\s+|internal\s+)?(?:static\s+)?(?:partial\s+)?(?:abstract\s+|sealed\s+)?class\s+([\p{L}\p{Nl}\p{Nd}\p{Pc}\p{Mn}\p{Mc}\p{Cf}]+)(?:<(?:[^<>]|<(?:[^<>]|<(?:[^<>]|<[^<>]*>)*>)*>)*>)?(?:\s*\(([^)]*)\))?(?:\s*:\s*(.+?))?\s*\{/u,
     );
     if (classMatch) {
       const endLine = findBlockEnd(lines, i);
@@ -265,7 +265,7 @@ function parseCsharp(content: string, filePath: string): FileAnalysis {
         const ifaces: string[] = [];
         for (const b of bases) {
           const baseName = b.split(/[<\s]/)[0]!;
-          if (baseName.match(/^I[A-Z]/) && !extendsName) {
+          if (baseName.match(/^I\p{Lu}/u) && !extendsName) {
             ifaces.push(baseName);
           } else if (!extendsName) {
             extendsName = baseName;
@@ -363,7 +363,7 @@ function parseOneCsharpParam(raw: string): ParamInfo | null {
   // spaces (`Dictionary<string, int>`, `(int, string)`), then the name and an
   // optional default value.
   const modifierMatch = cleaned.match(
-    /^(?:(?:params|ref|out|in|this|scoped|readonly)\s+)*(.+?)\s+(@?\w+)(?:\s*(=)\s*([\s\S]*))?$/,
+    /^(?:(?:params|ref|out|in|this|scoped|readonly)\s+)*(.+?)\s+(@?[\p{L}\p{Nl}\p{Nd}\p{Pc}\p{Mn}\p{Mc}\p{Cf}]+)(?:\s*(=)\s*([\s\S]*))?$/u,
   );
   if (modifierMatch) {
     // A string default is blanked by the comment stripper (`s = "x"` → `s =`)
@@ -389,7 +389,7 @@ function extractCsharpFields(body: string): PropertyInfo[] {
     // Field: [visibility] [static] [readonly] [const] Type name [= value];
     // Must end with semicolon and NOT contain { get or ( which indicates property/method
     const fieldMatch = trimmed.match(
-      /^(public\s+|protected\s+|private\s+|internal\s+)?(static\s+)?(readonly\s+|const\s+)?([\w.<>,[\]?]+)\s+(\w+)\s*(?:=\s*.+?)?\s*;$/,
+      /^(public\s+|protected\s+|private\s+|internal\s+)?(static\s+)?(readonly\s+|const\s+)?([\p{L}\p{Nl}\p{Nd}\p{Pc}\p{Mn}\p{Mc}\p{Cf}.<>,[\]?]+)\s+([\p{L}\p{Nl}\p{Nd}\p{Pc}\p{Mn}\p{Mc}\p{Cf}]+)\s*(?:=\s*.+?)?\s*;$/u,
     );
     if (fieldMatch && !trimmed.includes('{') && !trimmed.includes('(')) {
       const type = fieldMatch[4]!.trim();
@@ -420,9 +420,9 @@ function extractCsharpAutoProperties(bodyLines: readonly string[]): PropertyInfo
     if (!trimmed) continue;
 
     // Collect attributes
-    const attrMatch = trimmed.match(/^\[(\w+)/);
-    if (attrMatch && trimmed.match(/^\[[\w,\s()"=.]+\]\s*$/)) {
-      const allAttrs = trimmed.matchAll(/\[(\w+)/g);
+    const attrMatch = trimmed.match(/^\[([\p{L}\p{Nl}\p{Nd}\p{Pc}\p{Mn}\p{Mc}\p{Cf}]+)/u);
+    if (attrMatch && trimmed.match(/^\[[\p{L}\p{Nl}\p{Nd}\p{Pc}\p{Mn}\p{Mc}\p{Cf},\s()"=.]+\]\s*$/u)) {
+      const allAttrs = trimmed.matchAll(/\[([\p{L}\p{Nl}\p{Nd}\p{Pc}\p{Mn}\p{Mc}\p{Cf}]+)/gu);
       for (const a of allAttrs) {
         pendingAttributes.push(a[1]!);
       }
@@ -432,7 +432,7 @@ function extractCsharpAutoProperties(bodyLines: readonly string[]): PropertyInfo
     // Auto-property: [visibility] [static] [virtual/override/abstract] Type Name { get; set; }
     // Also handles: Type Name { get; init; }, Type Name { get; private set; }, Type Name => expr;
     const propMatch = trimmed.match(
-      /^(public\s+|protected\s+|private\s+|internal\s+)?(static\s+)?(virtual\s+|override\s+|abstract\s+)?(required\s+)?(new\s+)?([\w.<>,[\]?]+)\s+(\w+)\s*\{\s*(get|set|init)/,
+      /^(public\s+|protected\s+|private\s+|internal\s+)?(static\s+)?(virtual\s+|override\s+|abstract\s+)?(required\s+)?(new\s+)?([\p{L}\p{Nl}\p{Nd}\p{Pc}\p{Mn}\p{Mc}\p{Cf}.<>,[\]?]+)\s+([\p{L}\p{Nl}\p{Nd}\p{Pc}\p{Mn}\p{Mc}\p{Cf}]+)\s*\{\s*(get|set|init)/u,
     );
     if (propMatch) {
       const type = propMatch[6]!.trim();
@@ -462,7 +462,7 @@ function extractCsharpAutoProperties(bodyLines: readonly string[]): PropertyInfo
 
     // Expression-bodied property: Type Name => expression;
     const exprPropMatch = trimmed.match(
-      /^(public\s+|protected\s+|private\s+|internal\s+)?(static\s+)?([\w.<>,[\]?]+)\s+(\w+)\s*=>/,
+      /^(public\s+|protected\s+|private\s+|internal\s+)?(static\s+)?([\p{L}\p{Nl}\p{Nd}\p{Pc}\p{Mn}\p{Mc}\p{Cf}.<>,[\]?]+)\s+([\p{L}\p{Nl}\p{Nd}\p{Pc}\p{Mn}\p{Mc}\p{Cf}]+)\s*=>/u,
     );
     if (exprPropMatch) {
       const type = exprPropMatch[3]!.trim();
@@ -504,9 +504,9 @@ function extractClassMethods(bodyLines: readonly string[]): FunctionInfo[] {
     if (!trimmed) continue;
 
     // Collect attributes
-    const attrMatch = trimmed.match(/^\[(\w+)/);
-    if (attrMatch && trimmed.match(/^\[[\w,\s()"=.]+\]\s*$/)) {
-      const allAttrs = trimmed.matchAll(/\[(\w+)/g);
+    const attrMatch = trimmed.match(/^\[([\p{L}\p{Nl}\p{Nd}\p{Pc}\p{Mn}\p{Mc}\p{Cf}]+)/u);
+    if (attrMatch && trimmed.match(/^\[[\p{L}\p{Nl}\p{Nd}\p{Pc}\p{Mn}\p{Mc}\p{Cf},\s()"=.]+\]\s*$/u)) {
+      const allAttrs = trimmed.matchAll(/\[([\p{L}\p{Nl}\p{Nd}\p{Pc}\p{Mn}\p{Mc}\p{Cf}]+)/gu);
       for (const a of allAttrs) {
         pendingAttributes.push(a[1]!);
       }
@@ -514,10 +514,10 @@ function extractClassMethods(bodyLines: readonly string[]): FunctionInfo[] {
     }
 
     // Skip property declarations (contain { get or =>)
-    if (trimmed.match(/\{\s*(get|set|init)/) || trimmed.match(/\w+\s*=>/)) {
+    if (trimmed.match(/\{\s*(get|set|init)/) || trimmed.match(/[\p{L}\p{Nl}\p{Nd}\p{Pc}\p{Mn}\p{Mc}\p{Cf}]+\s*=>/u)) {
       // Could be expression-bodied method — check if it has parens before =>
       const exprMethodMatch = trimmed.match(
-        /^(?:public\s+|protected\s+|private\s+|internal\s+)?(?:static\s+)?(?:async\s+)?(?:virtual\s+|override\s+|abstract\s+)?(?:new\s+)?([\w.<>,[\]?]+)\s+(\w+)\s*\(([^)]*)\)\s*=>/,
+        /^(?:public\s+|protected\s+|private\s+|internal\s+)?(?:static\s+)?(?:async\s+)?(?:virtual\s+|override\s+|abstract\s+)?(?:new\s+)?([\p{L}\p{Nl}\p{Nd}\p{Pc}\p{Mn}\p{Mc}\p{Cf}.<>,[\]?]+)\s+([\p{L}\p{Nl}\p{Nd}\p{Pc}\p{Mn}\p{Mc}\p{Cf}]+)\s*\(([^)]*)\)\s*=>/u,
       );
       if (exprMethodMatch) {
         const name = exprMethodMatch[2]!;
@@ -548,7 +548,7 @@ function extractClassMethods(bodyLines: readonly string[]): FunctionInfo[] {
 
     // Method: [visibility] [static] [async] [virtual/override/abstract] ReturnType Name(params)
     const methodMatch = trimmed.match(
-      /^(?:public\s+|protected\s+|private\s+|internal\s+)?(?:static\s+)?(?:async\s+)?(?:virtual\s+|override\s+|abstract\s+|sealed\s+)?(?:new\s+)?(?:extern\s+)?(?:partial\s+)?([\w.<>,[\]?]+)\s+(\w+)\s*\(/,
+      /^(?:public\s+|protected\s+|private\s+|internal\s+)?(?:static\s+)?(?:async\s+)?(?:virtual\s+|override\s+|abstract\s+|sealed\s+)?(?:new\s+)?(?:extern\s+)?(?:partial\s+)?([\p{L}\p{Nl}\p{Nd}\p{Pc}\p{Mn}\p{Mc}\p{Cf}.<>,[\]?]+)\s+([\p{L}\p{Nl}\p{Nd}\p{Pc}\p{Mn}\p{Mc}\p{Cf}]+)\s*\(/u,
     );
     // `public Repo(...)` also fits the method pattern with the modifier as
     // return type; that is a constructor (handled below).
@@ -591,7 +591,7 @@ function extractClassMethods(bodyLines: readonly string[]): FunctionInfo[] {
 
     // Constructor: [visibility] ClassName(params) [: base()/this()]
     const ctorMatch = trimmed.match(
-      /^(?:public\s+|protected\s+|private\s+|internal\s+)?(?:static\s+)?([A-Z]\w*)\s*\(/,
+      /^(?:public\s+|protected\s+|private\s+|internal\s+)?(?:static\s+)?(\p{Lu}[\p{L}\p{Nl}\p{Nd}\p{Pc}\p{Mn}\p{Mc}\p{Cf}]*)\s*\(/u,
     );
     if (ctorMatch && !CONTROL_KEYWORDS.has(ctorMatch[1]!)) {
       // Make sure it's not a method call (no return type before it)
@@ -639,9 +639,9 @@ function extractInterfaceMethods(bodyLines: readonly string[]): FunctionInfo[] {
     if (!trimmed) continue;
 
     // Collect attributes
-    const attrMatch = trimmed.match(/^\[(\w+)/);
-    if (attrMatch && trimmed.match(/^\[[\w,\s()"=.]+\]\s*$/)) {
-      const allAttrs = trimmed.matchAll(/\[(\w+)/g);
+    const attrMatch = trimmed.match(/^\[([\p{L}\p{Nl}\p{Nd}\p{Pc}\p{Mn}\p{Mc}\p{Cf}]+)/u);
+    if (attrMatch && trimmed.match(/^\[[\p{L}\p{Nl}\p{Nd}\p{Pc}\p{Mn}\p{Mc}\p{Cf},\s()"=.]+\]\s*$/u)) {
+      const allAttrs = trimmed.matchAll(/\[([\p{L}\p{Nl}\p{Nd}\p{Pc}\p{Mn}\p{Mc}\p{Cf}]+)/gu);
       for (const a of allAttrs) {
         pendingAttributes.push(a[1]!);
       }
@@ -656,7 +656,7 @@ function extractInterfaceMethods(bodyLines: readonly string[]): FunctionInfo[] {
 
     // Interface method: ReturnType Name(params);
     const methodMatch = trimmed.match(
-      /^(?:static\s+)?([\w.<>,[\]?]+)\s+(\w+)\s*\(([^)]*)\)\s*;/,
+      /^(?:static\s+)?([\p{L}\p{Nl}\p{Nd}\p{Pc}\p{Mn}\p{Mc}\p{Cf}.<>,[\]?]+)\s+([\p{L}\p{Nl}\p{Nd}\p{Pc}\p{Mn}\p{Mc}\p{Cf}]+)\s*\(([^)]*)\)\s*;/u,
     );
     if (methodMatch) {
       const name = methodMatch[2]!;
@@ -683,7 +683,7 @@ function extractInterfaceMethods(bodyLines: readonly string[]): FunctionInfo[] {
 
     // Default interface method (C# 8+): has a body
     const defaultMethodMatch = trimmed.match(
-      /^(?:static\s+)?(?:virtual\s+)?([\w.<>,[\]?]+)\s+(\w+)\s*\(/,
+      /^(?:static\s+)?(?:virtual\s+)?([\p{L}\p{Nl}\p{Nd}\p{Pc}\p{Mn}\p{Mc}\p{Cf}.<>,[\]?]+)\s+([\p{L}\p{Nl}\p{Nd}\p{Pc}\p{Mn}\p{Mc}\p{Cf}]+)\s*\(/u,
     );
     if (defaultMethodMatch && !CONTROL_KEYWORDS.has(defaultMethodMatch[2]!)) {
       const endLine = findBlockEnd(bodyLines, i);
@@ -721,7 +721,7 @@ function extractCsharpProperties(bodyLines: readonly string[]): PropertyInfo[] {
 
     // Interface property: Type Name { get; set; }
     const propMatch = trimmed.match(
-      /^(?:new\s+)?([\w.<>,[\]?]+)\s+(\w+)\s*\{\s*(get|set|init)/,
+      /^(?:new\s+)?([\p{L}\p{Nl}\p{Nd}\p{Pc}\p{Mn}\p{Mc}\p{Cf}.<>,[\]?]+)\s+([\p{L}\p{Nl}\p{Nd}\p{Pc}\p{Mn}\p{Mc}\p{Cf}]+)\s*\{\s*(get|set|init)/u,
     );
     if (propMatch) {
       const type = propMatch[1]!.trim();

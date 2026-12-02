@@ -530,6 +530,17 @@ function importedName(spec: string): string {
   return spec.trim().replace(/^type\s+/, '').split(/\s+as\s+/)[0]!.trim();
 }
 
+/** Net count of open `<` `(` `[` in a type (`=>` does not close a `<`). */
+function typeBracketDepth(text: string): number {
+  let n = 0;
+  for (let j = 0; j < text.length; j++) {
+    const ch = text[j]!;
+    if (ch === '<' || ch === '(' || ch === '[') n++;
+    else if ((ch === '>' && text[j - 1] !== '=') || ch === ')' || ch === ']') n--;
+  }
+  return n;
+}
+
 /**
  * Name under which a specifier is exported by the re-exporting module:
  * `foo as bar` → `bar`, `type Foo` → `Foo`.
@@ -680,12 +691,17 @@ function collectSignature(lines: readonly string[], startLine: number): string {
         if (foundOpen && parenDepth === 0) {
           // Collect a bit more for return type
           const rest = lines[i]!.slice(lines[i]!.indexOf(')') + 1);
-          if (rest.includes('{') || rest.includes('=>')) {
+          if (rest.includes('{') || rest.includes('=>') || rest.includes(';')) {
             return sig;
           }
-          // Maybe return type on next line
-          if (i + 1 < lines.length) {
-            sig += ' ' + lines[i + 1]!.trim();
+          // Maybe return type on next line; a return type left open on this
+          // line (`): Map<` / `string,` / `> =>`) continues until it closes
+          let open = typeBracketDepth(rest);
+          for (let k = i + 1; k < lines.length && k < startLine + 30; k++) {
+            sig += ' ' + lines[k]!.trim();
+            if (open <= 0) break;
+            open += typeBracketDepth(lines[k]!);
+            if (open <= 0) break;
           }
           return sig;
         }
@@ -798,7 +814,7 @@ function extractReturnType(signature: string): string {
   if (afterParen === -1) return 'void';
 
   const rest = signature.slice(afterParen).trim();
-  const colonMatch = rest.match(/^:\s*(.+?)(?:\s*\{|$)/);
+  const colonMatch = rest.match(/^:\s*(.+?)(?:\s*\{|\s*;\s*$|$)/);
   if (colonMatch) {
     return truncateType(simplifyType(colonMatch[1]!.trim()));
   }
@@ -816,31 +832,33 @@ function extractReturnTypeFromAnnotation(annotation: string): string {
 }
 
 function extractArrowReturnType(signature: string): string {
-  // Look for => after params
-  const arrowIdx = signature.indexOf('=>');
-  if (arrowIdx === -1) return 'void';
-
-  // Check for : ReturnType before =>
-  let parenDepth = 0;
+  // Parameter list: the first `(` outside type parameters (`<T extends (a: A) => B>`)
+  let angle = 0;
+  let depth = 0;
   let afterParen = -1;
-
-  for (let i = 0; i < arrowIdx; i++) {
-    if (signature[i] === '(') parenDepth++;
-    else if (signature[i] === ')') {
-      parenDepth--;
-      if (parenDepth === 0) {
-        afterParen = i + 1;
-        break;
-      }
-    }
+  for (let i = 0; i < signature.length && afterParen < 0; i++) {
+    const ch = signature[i]!;
+    if (depth === 0 && ch === '<') angle++;
+    else if (depth === 0 && ch === '>' && angle > 0 && signature[i - 1] !== '=') angle--;
+    else if (angle > 0) continue;
+    else if (ch === '(') depth++;
+    else if (ch === ')' && --depth === 0) afterParen = i + 1;
   }
+  if (afterParen < 0) return 'void';
 
-  if (afterParen > 0) {
-    const between = signature.slice(afterParen, arrowIdx).trim();
-    const colonMatch = between.match(/^:\s*(.+)/);
-    if (colonMatch) {
-      return truncateType(simplifyType(colonMatch[1]!.trim()));
-    }
+  // `: ReturnType` up to the arrow: the first `=>` outside the return type's
+  // own brackets (`Promise<(x: number) => void>`, `(cb: () => void) => …`)
+  let open = 0;
+  for (let i = afterParen; i < signature.length - 1; i++) {
+    const ch = signature[i]!;
+    if (ch === '=' && signature[i + 1] === '>') {
+      if (open === 0) {
+        const colonMatch = signature.slice(afterParen, i).trim().match(/^:\s*(.+)/);
+        return colonMatch ? truncateType(simplifyType(colonMatch[1]!.trim())) : 'void';
+      }
+      i++;
+    } else if (ch === '<' || ch === '(' || ch === '[' || ch === '{') open++;
+    else if (ch === '>' || ch === ')' || ch === ']' || ch === '}') open--;
   }
 
   return 'void';

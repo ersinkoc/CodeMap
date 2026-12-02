@@ -69,7 +69,7 @@ function parsePythonParams(paramsStr: string): ParamInfo[] {
     if (s === 'self' || s === 'cls') continue;
 
     // *args or **kwargs
-    const splatMatch = s.match(/^(\*{1,2})(\w+)(?:\s*:\s*(.+))?$/);
+    const splatMatch = s.match(/^(\*{1,2})(\p{XID_Continue}+)(?:\s*:\s*(.+))?$/u);
     if (splatMatch) {
       params.push({
         name: splatMatch[1]! + splatMatch[2]!,
@@ -79,7 +79,7 @@ function parsePythonParams(paramsStr: string): ParamInfo[] {
     }
 
     // name: Type = default
-    const typedDefaultMatch = s.match(/^(\w+)\s*:\s*(.+?)\s*=\s*(.+)$/);
+    const typedDefaultMatch = s.match(/^(\p{XID_Continue}+)\s*:\s*(.+?)\s*=\s*(.+)$/u);
     if (typedDefaultMatch) {
       params.push({
         name: typedDefaultMatch[1]!,
@@ -91,7 +91,7 @@ function parsePythonParams(paramsStr: string): ParamInfo[] {
     }
 
     // name: Type
-    const typedMatch = s.match(/^(\w+)\s*:\s*(.+)$/);
+    const typedMatch = s.match(/^(\p{XID_Continue}+)\s*:\s*(.+)$/u);
     if (typedMatch) {
       params.push({
         name: typedMatch[1]!,
@@ -101,7 +101,7 @@ function parsePythonParams(paramsStr: string): ParamInfo[] {
     }
 
     // name = default
-    const defaultMatch = s.match(/^(\w+)\s*=\s*(.+)$/);
+    const defaultMatch = s.match(/^(\p{XID_Continue}+)\s*=\s*(.+)$/u);
     if (defaultMatch) {
       params.push({
         name: defaultMatch[1]!,
@@ -114,7 +114,7 @@ function parsePythonParams(paramsStr: string): ParamInfo[] {
 
     // bare name, or /, or *
     if (s === '/' || s === '*') continue;
-    if (/^\w+$/.test(s)) {
+    if (/^\p{XID_Continue}+$/u.test(s)) {
       params.push({ name: s, type: 'unknown' });
     }
   }
@@ -161,7 +161,7 @@ function collectDecorators(lines: readonly string[], lineIdx: number): string[] 
 
   while (j >= 0) {
     const prev = lines[j]!.trim();
-    const decMatch = prev.match(/^@([\w.]+)/);
+    const decMatch = prev.match(/^@([\p{XID_Continue}.]+)/u);
     if (decMatch) {
       decorators.unshift(decMatch[1]!);
       j--;
@@ -186,7 +186,7 @@ function extractAllList(content: string): Set<string> | null {
   if (!match) return null;
 
   const names = new Set<string>();
-  const nameRegex = /['"](\w+)['"]/g;
+  const nameRegex = /['"](\p{XID_Continue}+)['"]/gu;
   let m;
   while ((m = nameRegex.exec(match[1]!)) !== null) {
     names.add(m[1]!);
@@ -233,7 +233,7 @@ function extractClassMethods(
 
     // Match def method_name(params) -> ReturnType:
     const methodMatch = trimmed.match(
-      /^(async\s+)?def\s+(\w+)\s*\(([^)]*)\)\s*(?:->\s*(.+?))?\s*:/,
+      /^(async\s+)?def\s+(\p{XID_Continue}+)\s*\(([^)]*)\)\s*(?:->\s*(.+?))?\s*:/u,
     );
     if (methodMatch) {
       const name = methodMatch[2]!;
@@ -297,7 +297,7 @@ function extractClassProperties(
 
     // Class-level type annotations: name: Type or name: Type = value / field(...)
     if (indent === bodyIndent) {
-      const annotationMatch = trimmed.match(/^(\w+)\s*:\s*(.+?)(?:\s*=\s*(.+))?$/);
+      const annotationMatch = trimmed.match(/^(\p{XID_Continue}+)\s*:\s*(.+?)(?:\s*=\s*(.+))?$/u);
       if (annotationMatch && !trimmed.startsWith('def ') && !trimmed.startsWith('class ')) {
         const name = annotationMatch[1]!;
         const defaultPart = annotationMatch[3];
@@ -315,7 +315,7 @@ function extractClassProperties(
 
     // self.name = ... inside __init__
     if (indent > bodyIndent) {
-      const selfMatch = trimmed.match(/^self\.(\w+)\s*(?::\s*(.+?))?\s*=/);
+      const selfMatch = trimmed.match(/^self\.(\p{XID_Continue}+)\s*(?::\s*(.+?))?\s*=/u);
       if (selfMatch) {
         const name = selfMatch[1]!;
         if (!seen.has(name)) {
@@ -360,7 +360,7 @@ function parsePython(content: string, filePath: string): FileAnalysis {
     const indent = getIndent(line);
 
     // ─── Imports: import module ───────────────────────────
-    const importMatch = trimmed.match(/^import\s+(\S+)(?:\s+as\s+(\w+))?/);
+    const importMatch = trimmed.match(/^import\s+(\S+)(?:\s+as\s+(\p{XID_Continue}+))?/u);
     if (importMatch && !trimmed.startsWith('import (')) {
       const from = importMatch[1]!;
       const alias = importMatch[2];
@@ -414,7 +414,7 @@ function parsePython(content: string, filePath: string): FileAnalysis {
 
     // ─── Classes (top-level only, indent === 0) ───────────
     const classMatch = trimmed.match(
-      /^class\s+(\w+)\s*(?:\(([^)]*)\))?\s*:/,
+      /^class\s+(\p{XID_Continue}+)\s*(?:\(([^)]*)\))?\s*:/u,
     );
     if (classMatch && indent === 0) {
       const name = classMatch[1]!;
@@ -462,7 +462,7 @@ function parsePython(content: string, filePath: string): FileAnalysis {
 
     // ─── Functions (any indent, but not inside a class body) ─────────
     const funcMatch = trimmed.match(
-      /^(async\s+)?def\s+(\w+)\s*\(([^)]*)\)\s*(?:->\s*(.+?))?\s*:/,
+      /^(async\s+)?def\s+(\p{XID_Continue}+)\s*\(([^)]*)\)\s*(?:->\s*(.+?))?\s*:/u,
     );
     if (funcMatch) {
       // Check if this line is inside a class body

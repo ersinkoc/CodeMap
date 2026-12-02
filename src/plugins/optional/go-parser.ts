@@ -28,7 +28,8 @@ import { estimateTokens, countLoc } from '../../token-estimator.js';
  * Check whether a Go identifier is exported (starts with uppercase letter).
  */
 function isExported(name: string): boolean {
-  return /^[A-Z]/.test(name);
+  // Go: exported when the first character is a Unicode upper-case letter
+  return /^\p{Lu}/u.test(name);
 }
 
 /**
@@ -68,7 +69,7 @@ function parseGoParams(paramsStr: string): ParamInfo[] {
     if (!seg) continue;
 
     // Check for variadic: ...Type
-    const variadicMatch = seg.match(/^(\w+)\s+\.\.\.(.+)$/);
+    const variadicMatch = seg.match(/^([\p{L}\p{Nd}_]+)\s+\.\.\.(.+)$/u);
     if (variadicMatch) {
       lastType = '...' + variadicMatch[2]!.trim();
       parsed.unshift({ name: variadicMatch[1]!, type: lastType });
@@ -76,7 +77,7 @@ function parseGoParams(paramsStr: string): ParamInfo[] {
     }
 
     // name type
-    const namedMatch = seg.match(/^(\w+)\s+(.+)$/);
+    const namedMatch = seg.match(/^([\p{L}\p{Nd}_]+)\s+(.+)$/u);
     if (namedMatch) {
       lastType = namedMatch[2]!.trim();
       parsed.unshift({ name: namedMatch[1]!, type: lastType });
@@ -85,7 +86,7 @@ function parseGoParams(paramsStr: string): ParamInfo[] {
 
     // Might be just a name (type comes from the next param to the right)
     // or just a type (for return values)
-    if (/^\w+$/.test(seg)) {
+    if (/^[\p{L}\p{Nd}_]+$/u.test(seg)) {
       // Could be a grouped param name sharing the type with the next one
       parsed.unshift({ name: seg, type: lastType });
     } else {
@@ -134,9 +135,9 @@ function extractStructFields(bodyLines: readonly string[]): {
     if (!trimmed || trimmed === '{' || trimmed === '}') continue;
 
     // Embedded type: just a type name (possibly with *)
-    const embedMatch = trimmed.match(/^(\*?\w+(?:\.\w+)?)\s*(?:$|\/\/|\/\*)/);
+    const embedMatch = trimmed.match(/^(\*?[\p{L}\p{Nd}_]+(?:\.[\p{L}\p{Nd}_]+)?)\s*(?:$|\/\/|\/\*)/u);
     // Field: name type `tags`
-    const fieldMatch = trimmed.match(/^(\w+)\s+(.+?)(?:\s+`[^`]*`)?\s*(?:$|\/\/|\/\*)/);
+    const fieldMatch = trimmed.match(/^([\p{L}\p{Nd}_]+)\s+(.+?)(?:\s+`[^`]*`)?\s*(?:$|\/\/|\/\*)/u);
 
     if (fieldMatch && fieldMatch[1] && fieldMatch[2]) {
       const name = fieldMatch[1];
@@ -175,7 +176,7 @@ function extractInterfaceMethods(bodyLines: readonly string[]): {
     if (!trimmed || trimmed === '{' || trimmed === '}') continue;
 
     // Method: MethodName(params) ReturnType
-    const methodMatch = trimmed.match(/^(\w+)\s*\(([^)]*)\)\s*(.*)/);
+    const methodMatch = trimmed.match(/^([\p{L}\p{Nd}_]+)\s*\(([^)]*)\)\s*(.*)/u);
     if (methodMatch) {
       const name = methodMatch[1]!;
       const paramsStr = methodMatch[2] ?? '';
@@ -192,7 +193,7 @@ function extractInterfaceMethods(bodyLines: readonly string[]): {
     }
 
     // Embedded interface: just a name
-    const embedMatch = trimmed.match(/^(\w+(?:\.\w+)?)\s*$/);
+    const embedMatch = trimmed.match(/^([\p{L}\p{Nd}_]+(?:\.[\p{L}\p{Nd}_]+)?)\s*$/u);
     if (embedMatch) {
       embeds.push(embedMatch[1]!);
     }
@@ -245,7 +246,7 @@ function parseGo(content: string, filePath: string): FileAnalysis {
     if (!trimmed) continue;
 
     // ─── Package declaration ──────────────────────────────
-    const pkgMatch = trimmed.match(/^package\s+(\w+)/);
+    const pkgMatch = trimmed.match(/^package\s+([\p{L}\p{Nd}_]+)/u);
     if (pkgMatch) {
       packages.push({
         name: pkgMatch[1]!,
@@ -280,7 +281,7 @@ function parseGo(content: string, filePath: string): FileAnalysis {
         if (importLine === ')') break;
 
         // Handle aliased imports: alias "pkg/path"
-        const aliasedMatch = importLine.match(/^(\w+)\s+"([^"]+)"/);
+        const aliasedMatch = importLine.match(/^([\p{L}\p{Nd}_]+)\s+"([^"]+)"/u);
         const plainMatch = importLine.match(/^"([^"]+)"/);
 
         if (aliasedMatch) {
@@ -308,7 +309,7 @@ function parseGo(content: string, filePath: string): FileAnalysis {
     }
 
     // ─── Single const ────────────────────────────────────
-    const singleConstMatch = trimmed.match(/^const\s+(\w+)(?:\s+\w+)?\s*=/);
+    const singleConstMatch = trimmed.match(/^const\s+([\p{L}\p{Nd}_]+)(?:\s+[\p{L}\p{Nd}_]+)?\s*=/u);
     if (singleConstMatch) {
       constants.push({
         name: singleConstMatch[1]!,
@@ -326,7 +327,7 @@ function parseGo(content: string, filePath: string): FileAnalysis {
         const constLine = lines[j]!.trim();
         if (constLine === ')') break;
 
-        const constEntryMatch = constLine.match(/^(\w+)(?:\s+\w+)?\s*=/);
+        const constEntryMatch = constLine.match(/^([\p{L}\p{Nd}_]+)(?:\s+[\p{L}\p{Nd}_]+)?\s*=/u);
         if (constEntryMatch) {
           constants.push({
             name: constEntryMatch[1]!,
@@ -342,7 +343,7 @@ function parseGo(content: string, filePath: string): FileAnalysis {
     }
 
     // ─── Struct type ──────────────────────────────────────
-    const structMatch = trimmed.match(/^type\s+(\w+)(?:\[.*?\])?\s+struct\s*\{/);
+    const structMatch = trimmed.match(/^type\s+([\p{L}\p{Nd}_]+)(?:\[.*?\])?\s+struct\s*\{/u);
     if (structMatch) {
       const name = structMatch[1]!;
       const endLine = findBlockEnd(lines, i);
@@ -362,7 +363,7 @@ function parseGo(content: string, filePath: string): FileAnalysis {
     }
 
     // ─── Interface type ───────────────────────────────────
-    const ifaceMatch = trimmed.match(/^type\s+(\w+)(?:\[.*?\])?\s+interface\s*\{/);
+    const ifaceMatch = trimmed.match(/^type\s+([\p{L}\p{Nd}_]+)(?:\[.*?\])?\s+interface\s*\{/u);
     if (ifaceMatch) {
       const name = ifaceMatch[1]!;
       const endLine = findBlockEnd(lines, i);
@@ -383,7 +384,7 @@ function parseGo(content: string, filePath: string): FileAnalysis {
 
     // ─── Methods (func with receiver) ─────────────────────
     const methodMatch = trimmed.match(
-      /^func\s+\(\s*(\w+)\s+(\*?\w+(?:\[.*?\])?)\s*\)\s+(\w+)\s*\(([^)]*)\)\s*(.*)/,
+      /^func\s+\(\s*([\p{L}\p{Nd}_]+)\s+(\*?[\p{L}\p{Nd}_]+(?:\[.*?\])?)\s*\)\s+([\p{L}\p{Nd}_]+)\s*\(([^)]*)\)\s*(.*)/u,
     );
     if (methodMatch) {
       const receiverType = methodMatch[2]!.replace(/^\*/, '').replace(/\[.*?\]$/, '');
@@ -410,7 +411,7 @@ function parseGo(content: string, filePath: string): FileAnalysis {
 
     // ─── Functions ────────────────────────────────────────
     const funcMatch = trimmed.match(
-      /^func\s+(\w+)(?:\[.*?\])?\s*\(([^)]*)\)\s*(.*)/,
+      /^func\s+([\p{L}\p{Nd}_]+)(?:\[.*?\])?\s*\(([^)]*)\)\s*(.*)/u,
     );
     if (funcMatch) {
       const name = funcMatch[1]!;

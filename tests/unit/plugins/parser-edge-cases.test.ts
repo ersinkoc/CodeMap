@@ -298,3 +298,43 @@ describe('Swift parser edge cases', () => {
     expect(p?.properties?.map((x) => x.name)).toEqual(['name']);
   });
 });
+
+describe('identifiers follow each language’s rules', () => {
+  const dump = (create: () => CodemapPlugin, code: string, file: string): string =>
+    JSON.stringify(getParser(create).parse(code, file));
+
+  it('keeps non-ASCII names (Python, Go, Java, Kotlin, Rust, C#, Swift, PHP, Ruby)', () => {
+    const py = getParser(createPythonParserPlugin).parse(
+      'def größe(wert: int, **schlüssel) -> int:\n    return wert\n\nclass Größe:\n    pass\n',
+      'a.py',
+    );
+    expect(py.functions.map((f) => [f.name, f.params.map((p) => p.name)])).toEqual([['größe', ['wert', '**schlüssel']]]);
+    expect(py.classes.map((c) => c.name)).toEqual(['Größe']);
+
+    const go = getParser(createGoParserPlugin).parse('package main\n\nfunc Ärger() {}\n\nfunc ärger() {}\n', 'a.go');
+    expect(go.functions.map((f) => [f.name, f.exported])).toEqual([
+      ['Ärger', true],
+      ['ärger', false],
+    ]);
+
+    const cases: Array<[() => CodemapPlugin, string, string, string[]]> = [
+      [createJavaParserPlugin, 'public class Größe {\n    public Größe(int wert) {}\n    public void berechne$(int größe) {}\n}\n', 'A.java', ['Größe', 'berechne$', 'größe']],
+      [createKotlinParserPlugin, 'fun größe(wert: Int): Int = wert\n\nclass Größe {\n}\n', 'a.kt', ['größe', 'Größe']],
+      [createRustParserPlugin, 'pub fn größe(wert: i32) -> i32 { wert }\n\npub enum Farbe {\n    Grün,\n}\n', 'a.rs', ['größe', 'Grün']],
+      [createCsharpParserPlugin, 'public class Größe\n{\n    public int Höhe { get; set; }\n}\n', 'a.cs', ['Größe', 'Höhe']],
+      [createSwiftParserPlugin, 'public func größe(wert: Int) -> Int { wert }\n\nprotocol Größe {\n}\n', 'a.swift', ['größe', 'Größe']],
+      [createPhpParserPlugin, '<?php\nclass Ärger {\n    public function größe(): int { return 1; }\n}\n', 'a.php', ['Ärger', 'größe']],
+      [createRubyParserPlugin, 'class Größe\n  MÄX = 3\n  def größe?\n  end\nend\n', 'a.rb', ['Größe', 'MÄX', 'größe?']],
+    ];
+    for (const [create, code, file, names] of cases) {
+      const out = dump(create, code, file);
+      for (const name of names) expect([file, out.includes(`"${name}"`)]).toEqual([file, true]);
+    }
+  });
+
+  it('keeps Dart names containing $ (Dart identifiers are ASCII letters, digits, _ and $)', () => {
+    const dart = getParser(createDartParserPlugin).parse('void $init() {}\n\nclass C$ {\n  C$();\n  C$.named();\n}\n', 'a.dart');
+    expect(dart.functions.map((f) => f.name)).toEqual(['$init']);
+    expect(JSON.stringify(dart.classes)).toContain('"C$.named"');
+  });
+});
