@@ -364,15 +364,19 @@ function parseRuby(content: string, filePath: string): FileAnalysis {
     }
 
     // ─── Method definition ───────────────────────────────
-    const methodMatch = trimmed.match(/^def\s+(self\.)?([\w\u0080-\u{10FFFF}]+[?!=]?)(?:\s*\((.*)?\))?/u);
+    // `private def name` / `private_class_method def self.name`: visibility for this method only
+    const methodMatch = trimmed.match(
+      /^(?:(private|protected|public)(?:_class_method)?\s+)?def\s+(self\.)?([\w\u0080-\u{10FFFF}]+[?!=]?)(?:\s*\((.*)?\))?/u,
+    );
     if (methodMatch) {
-      const isStatic = !!methodMatch[1];
-      const name = methodMatch[2]!;
-      const paramsStr = methodMatch[3] ?? '';
+      const isStatic = !!methodMatch[2];
+      const name = methodMatch[3]!;
+      const paramsStr = methodMatch[4] ?? '';
       const endLine = findRubyBlockEnd(events, i);
 
       const currentClass = classStack.length > 0 ? classStack[classStack.length - 1] : undefined;
-      const scope = currentClass ? currentClass.visibility : 'public';
+      const inline = methodMatch[1] as 'public' | 'protected' | 'private' | undefined;
+      const scope = inline ?? (currentClass ? currentClass.visibility : 'public');
 
       const funcInfo: FunctionInfo = {
         name: isStatic ? `self.${name}` : name,

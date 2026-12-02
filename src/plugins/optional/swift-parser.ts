@@ -21,7 +21,7 @@ import type {
   StructInfo,
   LanguageParser,
 } from '../../types.js';
-import { stripComments } from '../../utils/comment-stripper.js';
+import { stripComments, maskBacktickBraces, unmaskBacktickBraces } from '../../utils/comment-stripper.js';
 import { findBlockEnd, joinAllmanBraces } from '../../utils/brace-counter.js';
 import { truncateType, simplifyType, splitTopLevel } from '../../utils/type-truncator.js';
 import { estimateTokens, countLoc } from '../../token-estimator.js';
@@ -425,7 +425,8 @@ function extractProtocolProperties(bodyLines: readonly string[]): PropertyInfo[]
  * Parse Swift source file.
  */
 function parseSwift(content: string, filePath: string): FileAnalysis {
-  const stripped = stripComments(content, 'swift');
+  // Braces inside backtick-quoted names are not blocks
+  const stripped = maskBacktickBraces(stripComments(content, 'swift'));
   const lines = joinAllmanBraces(stripped.split('\n'));
 
   const functions: FunctionInfo[] = [];
@@ -766,7 +767,8 @@ function parseSwift(content: string, filePath: string): FileAnalysis {
 const swiftParser: LanguageParser = {
   name: 'swift',
   extensions: ['.swift'],
-  parse: parseSwift,
+  parse: (content, filePath) =>
+    content.includes('`') ? unmaskBacktickBraces(parseSwift(content, filePath)) : parseSwift(content, filePath),
 };
 
 /**

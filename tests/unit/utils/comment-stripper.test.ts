@@ -378,3 +378,38 @@ describe('stripComments: line continuations', () => {
     expect(stripComments('"a\\\rb" {', 'typescript')).toBe('       {');
   });
 });
+
+describe('stripComments: Ruby heredocs and literals', () => {
+  const strip = (s: string): string => {
+    const out = stripComments(s, 'ruby');
+    expect(out).toHaveLength(s.length);
+    return out;
+  };
+
+  it('blanks heredoc bodies (<<~, <<-, <<ID, quoted, several per line, CRLF)', () => {
+    expect(strip('x = <<~EOS\n  def a\n  EOS\ny = 1\n')).toBe('x = <<~EOS\n       \n     \ny = 1\n');
+    expect(strip('x = <<EOS\n  EOS\nend\nEOS\nz')).toBe('x = <<EOS\n     \n   \n   \nz');
+    const two = strip("f(<<~'A', <<~\"B\")\n  if\nA\n  do\nB\ndef z\n");
+    expect(two).toBe("f(<<~'A', <<~\"B\")\n    \n \n    \n \ndef z\n");
+    expect(strip('x = <<~EOS\r\n  end\r\nEOS\r\ndef z\r\n')).toContain('def z');
+  });
+
+  it('keeps << operators', () => {
+    expect(strip('class << self\nend\n')).toBe('class << self\nend\n');
+    expect(strip('arr << CONST\nlist <<X\n')).toBe('arr << CONST\nlist <<X\n');
+  });
+
+  it('blanks regex and %-literals but not division or modulo', () => {
+    for (const lit of ['/^end$/', '/a\\/b/i', '/#{x / 2} end/', '%r{do "x}', '%w(a (end) b)', '%Q{#{x} end}', '%i[do if]']) {
+      expect(strip(`x = ${lit}; y`)).toBe(`x = ${' '.repeat(lit.length)}; y`);
+    }
+    expect(strip('s.split /,end/')).toBe('s.split       ');
+    expect(strip('a = b / c / d')).toBe('a = b / c / d');
+    expect(strip('n % 2 == 0')).toBe('n % 2 == 0');
+    // at the start of a line, after a keyword; after `)` and when unclosed it is an operator
+    expect(strip('/^end$/ =~ s')).toBe('        =~ s');
+    expect(strip('if /end/ =~ s')).toBe('if       =~ s');
+    expect(strip('(a)/b/c')).toBe('(a)/b/c');
+    expect(strip('x = /end')).toBe('x = /end');
+  });
+});

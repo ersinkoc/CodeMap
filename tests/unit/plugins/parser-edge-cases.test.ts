@@ -420,3 +420,46 @@ describe('backtick-quoted and Swift grammar identifiers', () => {
     expect(getParser(createSwiftParserPlugin).parse('func 9lives() {}\n', 'a.swift').functions).toEqual([]);
   });
 });
+
+describe('Ruby visibility modifiers, heredocs and literals', () => {
+  const ruby = getParser(createRubyParserPlugin);
+  const shape = (src: string): string[][] => ruby.parse(src, 'a.rb').classes.map((c) => c.methods.map((m) => m.name));
+
+  it('lists `private def` / `protected def` / `private_class_method def` methods with their visibility', () => {
+    const r = ruby.parse(
+      'class A\n  private def hidden(a)\n  end\n  protected def guarded\n  end\n  def open\n  end\n  private_class_method def self.build\n  end\nend\n',
+      'a.rb',
+    );
+    expect(r.classes[0]!.methods.map((m) => [m.name, m.scope, !!m.static])).toEqual([
+      ['hidden', 'private', false],
+      ['guarded', 'protected', false],
+      ['open', 'public', false],
+      ['self.build', 'private', true],
+    ]);
+  });
+
+  it('treats heredoc bodies, regex and %-literals as text', () => {
+    const wrap = (stmt: string): string => `class A\n  def help\n    ${stmt}\n  end\n\n  def after\n  end\nend\n`;
+    for (const stmt of [
+      'puts <<~EOS\n      def fake\n      class Fake\n    EOS',
+      "x = <<-'EOS'\n      if a\n      EOS",
+      'f(<<~A, <<~B)\n  do\nA\n  end\nB',
+      's =~ /^end$/',
+      's.match?(/(if|do)/)',
+      'r = %r{do "x}',
+      'w = %w[end if]',
+    ]) {
+      expect([stmt, shape(wrap(stmt))]).toEqual([stmt, [['help', 'after']]]);
+    }
+  });
+});
+
+describe('braces inside Kotlin/Swift backtick names', () => {
+  it('does not count them as blocks', () => {
+    const src = (kw: string, name: string): string => `class T {\n    ${kw} ${name}() {\n        go()\n    }\n\n    ${kw} after() {\n    }\n}\n`;
+    const kt = getParser(createKotlinParserPlugin).parse(src('fun', '`returns { when open`'), 'a.kt');
+    expect(kt.classes.map((c) => c.methods.map((m) => m.name))).toEqual([['`returns { when open`', 'after']]);
+    const sw = getParser(createSwiftParserPlugin).parse(src('func', '`closes } early`'), 'a.swift');
+    expect(sw.classes.map((c) => c.methods.map((m) => m.name))).toEqual([['`closes } early`', 'after']]);
+  });
+});

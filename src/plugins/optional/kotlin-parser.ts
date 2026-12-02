@@ -22,7 +22,7 @@ import type {
   PackageInfo,
   LanguageParser,
 } from '../../types.js';
-import { stripComments } from '../../utils/comment-stripper.js';
+import { stripComments, maskBacktickBraces, unmaskBacktickBraces } from '../../utils/comment-stripper.js';
 import { findBlockEnd, joinAllmanBraces } from '../../utils/brace-counter.js';
 import { truncateType, simplifyType, splitTopLevel } from '../../utils/type-truncator.js';
 import { estimateTokens, countLoc } from '../../token-estimator.js';
@@ -286,7 +286,8 @@ function extractKotlinInterfaceProperties(bodyLines: readonly string[]): Propert
  * Parse Kotlin source file.
  */
 function parseKotlin(content: string, filePath: string): FileAnalysis {
-  const stripped = stripComments(content, 'kotlin');
+  // Braces inside backtick-quoted names are not blocks
+  const stripped = maskBacktickBraces(stripComments(content, 'kotlin'));
   const lines = joinAllmanBraces(stripped.split('\n'));
 
   const functions: FunctionInfo[] = [];
@@ -607,7 +608,8 @@ function parseKotlin(content: string, filePath: string): FileAnalysis {
 const kotlinParser: LanguageParser = {
   name: 'kotlin',
   extensions: ['.kt', '.kts'],
-  parse: parseKotlin,
+  parse: (content, filePath) =>
+    content.includes('`') ? unmaskBacktickBraces(parseKotlin(content, filePath)) : parseKotlin(content, filePath),
 };
 
 /**

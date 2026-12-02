@@ -441,17 +441,170 @@ function stripPythonComments(content: string): string {
   return result;
 }
 
+/** Keywords after which a Ruby expression (and so a regex or %-literal) may start */
+const RUBY_EXPR_KEYWORD = /(?:^|[^\w\u0080-\u{10FFFF}])(?:if|unless|when|while|until|and|or|not|return|then|elsif|case|in)$/u;
+
 /**
- * Strip Ruby comments and string literals.
- * Handles # comments, =begin...=end block comments, and regular strings.
+ * Where a Ruby `/` or `%` at the current position sits: `'expr'` when an
+ * expression may start there (after an operator, `(`, `,`, a keyword or at
+ * the start of a line), `'arg'` after a method name and a space (`split /,/`),
+ * otherwise null (an operator: `a / b`, `n % 2`).
+ */
+function rubyLiteralContext(result: string): 'expr' | 'arg' | null {
+  let j = result.length - 1;
+  while (j >= 0 && (result[j] === ' ' || result[j] === '\t' || result[j] === '\r')) j--;
+  if (j < 0 || result[j] === '\n') return 'expr';
+  const prev = result[j]!;
+  if ('(,=:[!&|?{;+-*%~^<>'.includes(prev)) return 'expr';
+  const tail = result.slice(Math.max(0, j - 7), j + 1);
+  if (RUBY_EXPR_KEYWORD.test(tail)) return 'expr';
+  if (j < result.length - 1 && /[\w\u0080-\u{10FFFF}?!]/u.test(prev)) return 'arg';
+  return null;
+}
+
+const RUBY_BRACKETS: Readonly<Record<string, string>> = { '(': ')', '[': ']', '{': '}', '<': '>' };
+
+/**
+ * End (index after the closing delimiter and any flags) of a Ruby regex or
+ * %-literal whose body starts at `start` and closes with `close` (`open` nests
+ * for bracket delimiters), or -1 when it never closes.
+ */
+function rubyLiteralEnd(content: string, start: number, open: string, close: string): number {
+  let depth = 1;
+  let i = start;
+  while (i < content.length) {
+    const c = content[i]!;
+    if (c === '\\') {
+      i += 2;
+      continue;
+    }
+    if (c === '#' && content[i + 1] === '{' && open !== '{') {
+      // interpolation: skip to its closing brace
+      let d = 0;
+      while (i < content.length) {
+        if (content[i] === '{') d++;
+        else if (content[i] === '}' && --d === 0) break;
+        i++;
+      }
+      i++;
+      continue;
+    }
+    if (c === open && open !== close) depth++;
+    else if (c === close && --depth === 0) {
+      i++;
+      while (i < content.length && /[a-z]/.test(content[i]!)) i++;
+      return i;
+    }
+    i++;
+  }
+  return -1;
+}
+
+/** Blank `content[from, to)` keeping newlines. */
+function blankRange(content: string, from: number, to: number): string {
+  let out = '';
+  for (let k = from; k < to; k++) out += content[k] === '\n' ? '\n' : ' ';
+  return out;
+}
+
+/** Heredoc opener: `<<~ID`, `<<-ID`, `<<ID`, with optional quotes around ID */
+const RUBY_HEREDOC = /<<([~-]?)(?:(["'`])([^"'`\n]+)\2|([A-Za-z_][\w]*))/y;
+
+/** Whether a heredoc terminator line for `id` follows position `from` (else `<<` is an operator). */
+function hasHeredocTerminator(content: string, from: number, id: string, indented: boolean): boolean {
+  const escaped = id.replace(/[.*+?^${}()|[\]\\]/g, '\\$&');
+  const re = new RegExp(`^${indented ? '[ \\t]*' : ''}${escaped}\\r?$`, 'gm');
+  re.lastIndex = from;
+  return re.test(content);
+}
+
+/**
+ * Strip Ruby comments and literals: # comments, =begin...=end block
+ * comments, strings, heredoc bodies, regex literals and %-literals
+ * (`%r{…}`, `%w[…]`, `%q(…)`, …).
  */
 function stripRubyComments(content: string): string {
   let result = '';
   let i = 0;
   const len = content.length;
+  // Heredocs opened on the current line; their bodies start on the next one
+  let heredocs: { id: string; indented: boolean }[] = [];
 
   while (i < len) {
     const ch = content[i]!;
+
+    // Heredoc bodies follow the line that opened them, in order
+    if (ch === '\n' && heredocs.length > 0) {
+      result += '\n';
+      i++;
+      for (const { id, indented } of heredocs) {
+        while (i < len) {
+          const eol = content.indexOf('\n', i);
+          const lineEnd = eol === -1 ? len : eol;
+          const line = content.slice(i, lineEnd).replace(/\r$/, '');
+          result += blankRange(content, i, lineEnd);
+          i = lineEnd;
+          const done = (indented ? line.trim() : line) === id;
+          if (i < len) {
+            result += '\n';
+            i++;
+          }
+          if (done) break;
+        }
+      }
+      heredocs = [];
+      continue;
+    }
+
+    if (ch === '<' && content[i + 1] === '<') {
+      RUBY_HEREDOC.lastIndex = i;
+      const m = RUBY_HEREDOC.exec(content);
+      const before = i > 0 ? content[i - 1]! : '\n';
+      const bare = m && !m[1] && !m[2];
+      const id = m ? (m[3] ?? m[4]!) : '';
+      const indented = !!m && m[1] !== '';
+      if (
+        m &&
+        !/[\w\u0080-\u{10FFFF})\]]/u.test(before) &&
+        (!bare || /^[A-Z_]/.test(id)) &&
+        hasHeredocTerminator(content, i, id, indented)
+      ) {
+        heredocs.push({ id, indented });
+        result += m[0];
+        i += m[0].length;
+        continue;
+      }
+    }
+
+    // Regex literal: /…/flags
+    if (ch === '/') {
+      const ctx = rubyLiteralContext(result);
+      const next = content[i + 1] ?? '';
+      if (ctx === 'expr' || (ctx === 'arg' && next !== ' ' && next !== '=')) {
+        const end = rubyLiteralEnd(content, i + 1, '/', '/');
+        if (end !== -1) {
+          result += blankRange(content, i, end);
+          i = end;
+          continue;
+        }
+      }
+    }
+
+    // %-literals: %r{…}, %w[…], %i(…), %q<…>, %Q|…|, %(…)
+    if (ch === '%') {
+      const m = /^%([qQwWiIrsx]?)([^\w\s])/.exec(content.slice(i, i + 3));
+      const ctx = rubyLiteralContext(result);
+      if (m && (ctx === 'expr' || (ctx === 'arg' && (m[1] || m[2]! in RUBY_BRACKETS)))) {
+        const open = m[2]!;
+        const close = RUBY_BRACKETS[open] ?? open;
+        const end = rubyLiteralEnd(content, i + m[0].length, open, close);
+        if (end !== -1) {
+          result += blankRange(content, i, end);
+          i = end;
+          continue;
+        }
+      }
+    }
 
     // =begin...=end block comment (must be at start of line)
     if (
@@ -536,4 +689,43 @@ function stripRubyComments(content: string): string {
   }
 
   return result;
+}
+
+/** Stand-ins for `{` / `}` inside Kotlin/Swift backtick-quoted names (private-use characters). */
+const MASKED_OPEN = '';
+const MASKED_CLOSE = '';
+
+/**
+ * Replace `{` and `}` inside backtick-quoted names (`` `returns { when open` ``)
+ * of comment/string-stripped Kotlin or Swift source, so brace counting does
+ * not take them for blocks. {@link unmaskBacktickBraces} restores them.
+ *
+ * @param stripped - Output of {@link stripComments} for Kotlin or Swift
+ * @returns The same text with braces inside backtick names masked
+ */
+export function maskBacktickBraces(stripped: string): string {
+  if (!stripped.includes('`')) return stripped;
+  return stripped.replace(/`[^`\n]*`/g, (name) => name.replace(/\{/g, MASKED_OPEN).replace(/\}/g, MASKED_CLOSE));
+}
+
+/**
+ * Restore braces masked by {@link maskBacktickBraces} in every string of a
+ * parse result.
+ *
+ * @param value - Parse result (plain objects, arrays and strings)
+ * @returns A copy with the original braces back in names
+ */
+export function unmaskBacktickBraces<T>(value: T): T {
+  if (typeof value === 'string') {
+    return (value.includes(MASKED_OPEN) || value.includes(MASKED_CLOSE)
+      ? value.replace(//g, '{').replace(//g, '}')
+      : value) as T;
+  }
+  if (Array.isArray(value)) return value.map((v: unknown) => unmaskBacktickBraces(v)) as T;
+  if (value !== null && typeof value === 'object') {
+    const out: Record<string, unknown> = {};
+    for (const [k, v] of Object.entries(value)) out[k] = unmaskBacktickBraces(v);
+    return out as T;
+  }
+  return value;
 }
