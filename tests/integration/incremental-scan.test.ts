@@ -69,12 +69,12 @@ describe('Incremental Scan', () => {
     const r2 = await setupKernel(config).scan();
     expect(r2.stats.incremental).toBe(false);
     expect(JSON.parse(readFileSync(join(project, '.codemap', 'cache.json'), 'utf-8')).version).toBe(
-      6
+      7
     );
 
-    // 0.3.0 (version 2), 0.3.1 (version 3), 0.3.2-0.3.3 (version 4) and 0.3.4 (version 5) caches hold parse results from
-    // the older parsers: re-parse everything.
-    for (const old of [2, 3, 4, 5]) {
+    // 0.3.0 (version 2), 0.3.1 (version 3), 0.3.2-0.3.3 (version 4), 0.3.4 (version 5) and 0.3.5-0.5.1 (version 6)
+    // caches hold parse results from the older parsers: re-parse everything.
+    for (const old of [2, 3, 4, 5, 6]) {
       const cached = JSON.parse(readFileSync(join(project, '.codemap', 'cache.json'), 'utf-8')) as {
         version: number;
       };

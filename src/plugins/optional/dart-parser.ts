@@ -733,7 +733,7 @@ function parseDart(content: string, filePath: string): FileAnalysis {
   return {
     path: filePath,
     language: 'dart',
-    loc: countLoc(content),
+    loc: countLoc(content, 'dart'),
     estimatedTokens: estimateTokens(content, 'dart'),
     imports,
     exports,

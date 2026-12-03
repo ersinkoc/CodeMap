@@ -7,6 +7,7 @@
 - `codemap hook install` appended its block after an existing pre-commit hook's trailing `exit`, so it never ran while the CLI reported success. The block now goes before a trailing `exit`, and `hook uninstall` gives the hook back byte-for-byte.
 - **TypeScript/JavaScript string literal types** were blanked out of the map: a parameter typed `mode: 'read'` was dropped, `(): 'a' | 'b'` showed the return type `|`, interface properties and constants typed `'read' | 'write'` showed `|`, and a method returning `'r'` showed `{return;}`. Literal types, template literal types (`` `on${string}` ``) and string defaults (`y = 'd'`) are now shown as written. Strings still never count as code or braces.
 - **ES private methods** (`#inc()`, `static async #load()`) were missing from class members. They are now listed with private scope, under their `#name`.
+- **Lines of code** (`loc`) no longer skip every line that starts with `#`. Only Python, Ruby and PHP treat `#` as a comment there; in TypeScript/JavaScript (`#count = 0;` private fields), Rust (`#[derive(...)]`, `#![...]`), C# (`#if`, `#region`), Swift (`#if`) and the other languages such lines are code and are now counted, as is a PHP 8 `#[Attribute]` line. A `#!` shebang on the first line is still not counted. The incremental cache format version is bumped so cached files are re-analysed.
 
 ## [0.5.1] - 2026-12-02
 

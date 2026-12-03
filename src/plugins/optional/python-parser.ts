@@ -494,7 +494,7 @@ function parsePython(content: string, filePath: string): FileAnalysis {
   return {
     path: filePath,
     language: 'python',
-    loc: countLoc(content),
+    loc: countLoc(content, 'python'),
     estimatedTokens: estimateTokens(content, 'python'),
     imports,
     exports: [],

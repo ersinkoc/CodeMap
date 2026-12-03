@@ -586,4 +586,12 @@ impl Wrapper {
     expect(result.traits![0]!.methods).toHaveLength(1);
     expect(result.traits![0]!.methods[0]!.name).toBe('transform');
   });
+
+  it('counts attribute lines in the file LOC', () => {
+    const result = parser.parse(
+      '#![allow(dead_code)]\n#[derive(Debug)]\npub struct S;\n',
+      'lib.rs'
+    );
+    expect(result.loc).toBe(3);
+  });
 });

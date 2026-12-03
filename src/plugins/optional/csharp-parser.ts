@@ -324,7 +324,7 @@ function parseCsharp(content: string, filePath: string): FileAnalysis {
   return {
     path: filePath,
     language: 'csharp',
-    loc: countLoc(content),
+    loc: countLoc(content, 'csharp'),
     estimatedTokens: estimateTokens(content, 'csharp'),
     imports,
     exports,

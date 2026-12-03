@@ -597,7 +597,7 @@ function parseKotlin(content: string, filePath: string): FileAnalysis {
   return {
     path: filePath,
     language: 'kotlin',
-    loc: countLoc(content),
+    loc: countLoc(content, 'kotlin'),
     estimatedTokens: estimateTokens(content, 'kotlin'),
     imports,
     exports: [],

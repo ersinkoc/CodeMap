@@ -280,7 +280,7 @@ function parseJava(content: string, filePath: string): FileAnalysis {
   return {
     path: filePath,
     language: 'java',
-    loc: countLoc(content),
+    loc: countLoc(content, 'java'),
     estimatedTokens: estimateTokens(content, 'java'),
     imports,
     exports,

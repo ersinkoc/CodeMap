@@ -220,7 +220,7 @@ function parsePhp(content: string, filePath: string): FileAnalysis {
   return {
     path: filePath,
     language: 'php',
-    loc: countLoc(content),
+    loc: countLoc(content, 'php'),
     estimatedTokens: estimateTokens(content, 'php'),
     imports,
     exports,

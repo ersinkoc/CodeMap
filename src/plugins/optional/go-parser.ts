@@ -509,7 +509,7 @@ function parseGo(content: string, filePath: string): FileAnalysis {
   return {
     path: filePath,
     language: 'go',
-    loc: countLoc(content),
+    loc: countLoc(content, 'go'),
     estimatedTokens: estimateTokens(content, 'go'),
     imports,
     exports: [],

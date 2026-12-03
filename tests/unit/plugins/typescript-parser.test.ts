@@ -962,4 +962,12 @@ describe('TypeScript parser: string literal types and ES private methods', () =>
       ['run', 'public', false, false, 1],
     ]);
   });
+
+  it('counts #private field lines, but not a shebang, in the file LOC', () => {
+    const result = parser.parse(
+      '#!/usr/bin/env node\nexport class C {\n  #count = 0;\n}\n',
+      'test.ts'
+    );
+    expect(result.loc).toBe(3);
+  });
 });

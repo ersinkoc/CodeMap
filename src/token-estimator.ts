@@ -63,25 +63,48 @@ export function estimateOutputTokens(output: string): number {
 }
 
 /**
+ * Languages in which a line starting with `#` is code (`#private` fields,
+ * `#[attr]` attributes, `#if`/`#region` directives), not a comment.
+ */
+const HASH_IS_CODE = new Set<string>([
+  'typescript',
+  'javascript',
+  'go',
+  'rust',
+  'java',
+  'csharp',
+  'kotlin',
+  'swift',
+  'dart',
+]);
+
+/**
  * Count lines of code (excluding empty lines and comment-only lines).
  *
+ * A line starting with `#` is a comment unless `language` is one where `#`
+ * starts code; in PHP a `#[` attribute line is code. Without a language every
+ * `#` line is a comment. A `#!` shebang on the first line is never counted.
+ *
  * @param content - Source code content
+ * @param language - Language id of the content (`LanguageId`)
  * @returns Number of non-empty, non-comment lines
  */
-export function countLoc(content: string): number {
+export function countLoc(content: string, language?: string): number {
   const lines = content.split('\n');
+  const hashIsCode = language !== undefined && HASH_IS_CODE.has(language);
   let count = 0;
 
-  for (const line of lines) {
+  for (const [index, line] of lines.entries()) {
     const trimmed = line.trim();
-    if (
-      trimmed &&
-      !trimmed.startsWith('//') &&
-      !trimmed.startsWith('#') &&
-      !trimmed.startsWith('*')
-    ) {
-      count++;
+    if (!trimmed || trimmed.startsWith('//') || trimmed.startsWith('*')) continue;
+
+    if (trimmed.startsWith('#')) {
+      // Rust's `#![attr]` on the first line is an inner attribute, not a shebang
+      if (index === 0 && line.startsWith('#!') && !line.startsWith('#![')) continue;
+      if (!hashIsCode && !(language === 'php' && trimmed.startsWith('#['))) continue;
     }
+
+    count++;
   }
 
   return count;

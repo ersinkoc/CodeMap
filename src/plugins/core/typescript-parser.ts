@@ -515,7 +515,7 @@ function parseTypeScript(content: string, filePath: string): FileAnalysis {
   return unmaskStringLiterals(literals, {
     path: filePath,
     language: 'typescript',
-    loc: countLoc(content),
+    loc: countLoc(content, 'typescript'),
     estimatedTokens: estimateTokens(content, 'typescript'),
     imports,
     exports,

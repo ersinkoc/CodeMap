@@ -368,7 +368,7 @@ export class Kernel implements CodemapKernel<CodemapContext> {
           analysis = {
             path: file.relativePath,
             language: file.language as FileAnalysis['language'],
-            loc: countLoc(content),
+            loc: countLoc(content, file.language),
             estimatedTokens: estimateTokens(content, file.language),
             imports: [],
             exports: [],
@@ -476,7 +476,7 @@ function normalizeExtension(ext: string): string {
 // ─── Incremental cache ─────────────────────────────────────────────
 
 /** Version of the on-disk cache format; bump when FileAnalysis changes shape or parser output changes. */
-const CACHE_VERSION = 6;
+const CACHE_VERSION = 7;
 
 interface IncrementalCacheEntry {
   readonly hash: string;

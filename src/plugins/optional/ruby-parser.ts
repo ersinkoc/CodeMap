@@ -458,7 +458,7 @@ function parseRuby(content: string, filePath: string): FileAnalysis {
   return {
     path: filePath,
     language: 'ruby',
-    loc: countLoc(content),
+    loc: countLoc(content, 'ruby'),
     estimatedTokens: estimateTokens(content, 'ruby'),
     imports,
     exports: [],

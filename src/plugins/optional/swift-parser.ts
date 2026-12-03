@@ -743,7 +743,7 @@ function parseSwift(content: string, filePath: string): FileAnalysis {
   return {
     path: filePath,
     language: 'swift',
-    loc: countLoc(content),
+    loc: countLoc(content, 'swift'),
     estimatedTokens: estimateTokens(content, 'swift'),
     imports,
     exports: [],

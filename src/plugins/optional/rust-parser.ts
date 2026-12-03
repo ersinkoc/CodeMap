@@ -236,7 +236,7 @@ function parseRust(content: string, filePath: string): FileAnalysis {
   return {
     path: filePath,
     language: 'rust',
-    loc: countLoc(content),
+    loc: countLoc(content, 'rust'),
     estimatedTokens: estimateTokens(content, 'rust'),
     imports,
     exports,

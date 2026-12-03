@@ -78,6 +78,16 @@ describe('countLoc', () => {
     expect(countLoc(code)).toBe(2);
   });
 
+  it('counts # lines as code in languages where # is not a comment', () => {
+    const ts = ['#!/usr/bin/env node', 'class C {', '  #count = 0;', '}'].join('\n');
+    expect(countLoc(ts, 'typescript')).toBe(3);
+    expect(countLoc('#![allow(dead_code)]\n#[derive(Debug)]\nstruct S;', 'rust')).toBe(3);
+    expect(countLoc('#if DEBUG\nint x;\n#endif', 'csharp')).toBe(3);
+    expect(countLoc('<?php\n#[Route("/")]\nfunction f() {}\n# comment', 'php')).toBe(3);
+    expect(countLoc('#!/usr/bin/env python\n# comment\nx = 1', 'python')).toBe(1);
+    expect(countLoc('# comment\nx = 1', 'ruby')).toBe(1);
+  });
+
   it('should skip lines starting with *', () => {
     const code = ['/**', ' * JSDoc comment', ' */', 'function hello() {}'].join('\n');
     // Lines starting with * (after trim) are skipped
