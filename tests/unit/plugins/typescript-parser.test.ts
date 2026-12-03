@@ -903,3 +903,63 @@ describe('TypeScript parser: return types', () => {
     expect(result.functions.map((f) => [f.name, f.returnType])).toEqual([['h', 'void']]);
   });
 });
+
+describe('TypeScript parser: string literal types and ES private methods', () => {
+  const parser = getParser();
+
+  it('keeps string literal types in parameters, return types, properties and constants', () => {
+    const result = parser.parse(
+      "export function f(mode: 'read', n: number): 'a' | 'b' { return n; }\n" +
+        "export interface I {\n  mode: 'read' | 'write';\n}\n" +
+        "export class K {\n  m(x: `on${string}`, y = 'd'): 'r' { return 'r'; }\n}\n" +
+        "export const c: 'a' | 'b' = 'a';\n",
+      'test.ts'
+    );
+    expect(result.functions[0]!.params.map((p) => `${p.name}:${p.type}`)).toEqual([
+      "mode:'read'",
+      'n:number',
+    ]);
+    expect(result.functions[0]!.returnType).toBe("'a' | 'b'");
+    expect(result.interfaces[0]!.properties.map((p) => p.type)).toEqual(["'read' | 'write'"]);
+    const m = result.classes[0]!.methods[0]!;
+    expect(m.params.map((p) => [p.name, p.type, p.defaultValue])).toEqual([
+      ['x', '`on${string}`', undefined],
+      ['y', 'unknown', "'d'"],
+    ]);
+    expect(m.returnType).toBe("'r'");
+    expect(result.constants[0]!.type).toBe("'a' | 'b'");
+  });
+
+  it('still ignores code and braces inside strings', () => {
+    const result = parser.parse(
+      "export const a = 'function fake() {';\n" +
+        "export function real(x: '{'): '}' { return '}'; }\n" +
+        'export function after(): void {}\n',
+      'test.ts'
+    );
+    expect(result.functions.map((f) => [f.name, f.returnType])).toEqual([
+      ['real', "'}'"],
+      ['after', 'void'],
+    ]);
+  });
+
+  it('truncates a long literal union like any other type', () => {
+    const union = Array.from({ length: 12 }, (_, i) => `'value-${i}'`).join(' | ');
+    const result = parser.parse(`export function f(x: ${union}): void {}\n`, 'test.ts');
+    expect(result.functions[0]!.params[0]!.type).toBe(union.slice(0, 77) + '...');
+  });
+
+  it('lists ES private methods (#name) as private', () => {
+    const result = parser.parse(
+      'export class C {\n  #count = 0;\n  #inc(by: number): number {\n    return this.#count += by;\n  }\n  static async #load(): Promise<void> {}\n  run(): void {}\n}\n',
+      'test.ts'
+    );
+    expect(
+      result.classes[0]!.methods.map((m) => [m.name, m.scope, m.static, m.async, m.loc])
+    ).toEqual([
+      ['#inc', 'private', false, false, 3],
+      ['#load', 'private', true, true, 1],
+      ['run', 'public', false, false, 1],
+    ]);
+  });
+});

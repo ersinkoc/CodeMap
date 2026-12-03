@@ -62,8 +62,9 @@ const FUNCTION_RE = new RegExp(
   `^(export\\s+)?(?:default\\s+)?(?:declare\\s+)?(async\\s+)?function\\s*(\\*)?\\s*(${ID})\\s*(${GENERIC})?\\s*\\((.*)`,
   'u'
 );
+// `#name(` is an ES private method
 const METHOD_RE = new RegExp(
-  `^(public|protected|private)?\\s*(static\\s+)?(?:override\\s+)?(async\\s+)?(${ID})\\s*(${GENERIC})?\\s*\\(`,
+  `^(public|protected|private)?\\s*(static\\s+)?(?:override\\s+)?(async\\s+)?(#?${ID})\\s*(${GENERIC})?\\s*\\(`,
   'u'
 );
 // `const f = (…) =>`, `const f = x =>` and generic `const f = <T,>(…) =>`
@@ -222,8 +223,10 @@ function findFunctionEnd(lines: readonly string[], startLine: number): number {
  * Parse TypeScript/JavaScript source file.
  */
 function parseTypeScript(content: string, filePath: string): FileAnalysis {
-  const stripped = stripComments(content, 'typescript');
-  const lines = joinAllmanBraces(stripped.split('\n'));
+  const spans: Array<[number, number]> = [];
+  const stripped = stripComments(content, 'typescript', spans);
+  const { text, literals } = maskStringLiterals(content, stripped, spans);
+  const lines = joinAllmanBraces(text.split('\n'));
   const rawLines = content.split('\n');
 
   const functions: FunctionInfo[] = [];
@@ -509,7 +512,7 @@ function parseTypeScript(content: string, filePath: string): FileAnalysis {
     }
   }
 
-  return {
+  return unmaskStringLiterals(literals, {
     path: filePath,
     language: 'typescript',
     loc: countLoc(content),
@@ -524,7 +527,78 @@ function parseTypeScript(content: string, filePath: string): FileAnalysis {
     constants,
     components: components.length > 0 ? components : undefined,
     hooks: hooks.length > 0 ? hooks : undefined,
-  };
+  });
+}
+
+// ─── String literals ─────────────────────────────────────────────
+
+// The comment stripper blanks string literals so their text cannot look like
+// code, but literal types and defaults (`mode: 'read' | 'write'`) belong in
+// the map. Each one-line literal is put back as its quotes around private-use
+// characters encoding its text's id: no whitespace, bracket or identifier
+// characters, so structure scans and declaration patterns see an opaque word.
+// The parse result is decoded afterwards. (U+E000/U+E001 are taken by the
+// Kotlin/Swift brace mask.)
+const LITERAL_DIGIT = 0xe100;
+const LITERAL_BASE = 4096;
+const LITERAL_FILL = '\uf100';
+const LITERAL_RUN = /[\ue100-\uf100]+/g;
+
+function maskStringLiterals(
+  content: string,
+  stripped: string,
+  spans: readonly (readonly [number, number])[]
+): { text: string; literals: Map<string, string> } {
+  const literals = new Map<string, string>(); // encoded body → literal body
+  const codes = new Map<string, string>(); // literal body → encoded body
+  let text = '';
+  let last = 0;
+  for (const [start, end] of spans) {
+    const quote = content[start]!;
+    const body = content.slice(start + 1, end - 1);
+    const id = codes.size;
+    // Unterminated and multi-line literals stay blank, as do one-character
+    // literals once the single code character has run out of ids
+    if (content[end - 1] !== quote || end - start < 2 || body.includes('\n')) continue;
+    /* v8 ignore next -- needs more than 4,096 distinct literals in one file */
+    if (body.length === 1 && id >= LITERAL_BASE && !codes.has(body)) continue;
+    let code = codes.get(body);
+    if (code === undefined) {
+      code = (
+        String.fromCharCode(LITERAL_DIGIT + (id % LITERAL_BASE)) +
+        String.fromCharCode(LITERAL_DIGIT + (Math.floor(id / LITERAL_BASE) % LITERAL_BASE)) +
+        LITERAL_FILL.repeat(Math.max(0, body.length - 2))
+      ).slice(0, body.length);
+      codes.set(body, code);
+      literals.set(code, body);
+    }
+    text += stripped.slice(last, start) + quote + code + quote;
+    last = end;
+  }
+  return { text: text + stripped.slice(last), literals };
+}
+
+/** Decode the literals masked by {@link maskStringLiterals} in every string of `value`. */
+function unmaskStringLiterals<T>(literals: ReadonlyMap<string, string>, value: T): T {
+  if (typeof value === 'string') {
+    // A run cut short by truncateType decodes to as many characters of its literal
+    return value.replace(
+      LITERAL_RUN,
+      (run) =>
+        literals.get(run) ??
+        [...literals].find(([code]) => code.startsWith(run))?.[1].slice(0, run.length) ??
+        run
+    ) as T;
+  }
+  if (Array.isArray(value)) {
+    return value.map((v: unknown) => unmaskStringLiterals(literals, v)) as T;
+  }
+  if (value !== null && typeof value === 'object') {
+    const out: Record<string, unknown> = {};
+    for (const [k, v] of Object.entries(value)) out[k] = unmaskStringLiterals(literals, v);
+    return out as T;
+  }
+  return value;
 }
 
 // ─── Helper Functions ─────────────────────────────────────────────
@@ -959,7 +1033,9 @@ function extractClassMethods(bodyLines: readonly string[]): FunctionInfo[] {
         exported: true, // class methods are accessible via the class
         async: !!methodMatch[3],
         static: !!methodMatch[2],
-        scope: (methodMatch[1] as FunctionInfo['scope']) ?? 'public',
+        scope: methodMatch[4]!.startsWith('#')
+          ? 'private'
+          : ((methodMatch[1] as FunctionInfo['scope']) ?? 'public'),
         loc: endLine - i + 1,
         decorators: decorators.length > 0 ? decorators : undefined,
       });

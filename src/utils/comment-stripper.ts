@@ -11,6 +11,9 @@
  *
  * @param content - Raw source code
  * @param language - Language identifier for language-specific comment syntax
+ * @param stringSpans - When given, receives the `[start, end)` offsets of every
+ *   blanked double-quoted, single-quoted and (TS/JS) template string, quotes
+ *   included
  * @returns Source with comments and strings replaced by spaces
  *
  * @example
@@ -84,7 +87,11 @@ function findRegexEnd(content: string, start: number): number {
   return -1;
 }
 
-export function stripComments(content: string, language: string): string {
+export function stripComments(
+  content: string,
+  language: string,
+  stringSpans?: Array<[number, number]>
+): string {
   if (language === 'python') {
     return stripPythonComments(content);
   }
@@ -190,6 +197,7 @@ export function stripComments(content: string, language: string): string {
 
     // Template literals (backtick strings for TS/JS)
     if (ch === '`' && (language === 'typescript' || language === 'javascript')) {
+      const start = i;
       result += ' ';
       i++;
       let depth = 0;
@@ -220,11 +228,13 @@ export function stripComments(content: string, language: string): string {
         result += content[i] === '\n' ? '\n' : ' ';
         i++;
       }
+      stringSpans?.push([start, i]);
       continue;
     }
 
     // Double-quoted string
     if (ch === '"') {
+      const start = i;
       result += ' ';
       i++;
       while (i < len && content[i] !== '"') {
@@ -245,6 +255,7 @@ export function stripComments(content: string, language: string): string {
         result += ' ';
         i++;
       }
+      stringSpans?.push([start, i]);
       continue;
     }
 
@@ -268,6 +279,7 @@ export function stripComments(content: string, language: string): string {
         i++;
         continue;
       }
+      const start = i;
       result += ' ';
       i++;
       while (i < len && content[i] !== "'") {
@@ -287,6 +299,7 @@ export function stripComments(content: string, language: string): string {
         result += ' ';
         i++;
       }
+      stringSpans?.push([start, i]);
       continue;
     }
 
