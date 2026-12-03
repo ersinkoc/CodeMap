@@ -2,6 +2,8 @@
 
 ## [Unreleased]
 
+## [0.5.2] - 2026-12-03
+
 ### Fixed
 
 - `codemap hook install` appended its block after an existing pre-commit hook's trailing `exit`, so it never ran while the CLI reported success. The block now goes before a trailing `exit`, and `hook uninstall` gives the hook back byte-for-byte.
