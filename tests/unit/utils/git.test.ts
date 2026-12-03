@@ -222,6 +222,24 @@ describe('git utils', () => {
       expect(content).toContain('existing hook');
       expect(content).toContain('@oxog/codemap');
     });
+
+    it('inserts the block before a trailing exit, so it still runs', () => {
+      tempDir = mkdtempSync(join(tmpdir(), 'codemap-test-hook-'));
+      mkdirSync(join(tempDir, '.git', 'hooks'), { recursive: true });
+      const hookPath = join(tempDir, '.git', 'hooks', 'pre-commit');
+      const original = '#!/bin/sh\necho "existing hook"\nexit 0\n';
+      writeFileSync(hookPath, original);
+
+      expect(installPreCommitHook(tempDir)).toBe(true);
+
+      const content = readFileSync(hookPath, 'utf-8');
+      expect(content.indexOf('npx @oxog/codemap')).toBeLessThan(content.indexOf('exit 0'));
+      expect(content.trimEnd().endsWith('exit 0')).toBe(true);
+
+      // Uninstalling gives the user's hook back unchanged
+      expect(uninstallPreCommitHook(tempDir)).toBe(true);
+      expect(readFileSync(hookPath, 'utf-8')).toBe(original);
+    });
   });
 
   describe('uninstallPreCommitHook', () => {

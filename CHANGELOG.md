@@ -4,6 +4,7 @@
 
 ### Fixed
 
+- `codemap hook install` appended its block after an existing pre-commit hook's trailing `exit`, so it never ran while the CLI reported success. The block now goes before a trailing `exit`, and `hook uninstall` gives the hook back byte-for-byte.
 - **TypeScript/JavaScript string literal types** were blanked out of the map: a parameter typed `mode: 'read'` was dropped, `(): 'a' | 'b'` showed the return type `|`, interface properties and constants typed `'read' | 'write'` showed `|`, and a method returning `'r'` showed `{return;}`. Literal types, template literal types (`` `on${string}` ``) and string defaults (`y = 'd'`) are now shown as written. Strings still never count as code or braces.
 - **ES private methods** (`#inc()`, `static async #load()`) were missing from class members. They are now listed with private scope, under their `#name`.
 

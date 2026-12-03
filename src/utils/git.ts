@@ -175,7 +175,15 @@ export function installPreCommitHook(repoDir: string): boolean {
     if (existing.includes('@oxog/codemap')) {
       return true;
     }
-    writeFileSync(hookPath, existing.replace(/\n*$/, '\n') + '\n' + HOOK_BLOCK);
+    const lines = existing.replace(/\n*$/, '').split('\n');
+    const last = lines[lines.length - 1] ?? '';
+    if (lines.length > 1 && /^\s*exit(\s+\d+)?\s*(#.*)?$/.test(last)) {
+      // A trailing `exit` would end the hook before an appended block: insert it before the exit.
+      const head = lines.slice(0, -1).join('\n') + '\n';
+      writeFileSync(hookPath, head + '\n' + HOOK_BLOCK + last + '\n');
+    } else {
+      writeFileSync(hookPath, existing.replace(/\n*$/, '\n') + '\n' + HOOK_BLOCK);
+    }
   } else {
     writeFileSync(hookPath, '#!/bin/sh\n' + HOOK_BLOCK);
   }
@@ -217,7 +225,9 @@ export function uninstallPreCommitHook(repoDir: string): boolean {
   let remaining: string;
   const blockIdx = content.indexOf(HOOK_BLOCK);
   if (blockIdx !== -1) {
-    remaining = content.slice(0, blockIdx) + content.slice(blockIdx + HOOK_BLOCK.length);
+    // Also drop the blank line install put before the block
+    const start = content.startsWith('\n\n', blockIdx - 2) ? blockIdx - 1 : blockIdx;
+    remaining = content.slice(0, start) + content.slice(blockIdx + HOOK_BLOCK.length);
   } else {
     // Hook written by an older version or edited by hand: drop codemap lines only.
     remaining = content
