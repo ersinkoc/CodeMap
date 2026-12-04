@@ -64,6 +64,19 @@ export function defineConfig(config: Partial<CodemapConfig>): Partial<CodemapCon
 }
 
 /**
+ * `config` without its `undefined` values: a key set to `undefined` (e.g.
+ * `root: process.env.CODEMAP_ROOT` with the variable unset) keeps the value of
+ * the lower-priority source or the default instead of erasing it.
+ */
+function definedOnly(config: Partial<CodemapConfig> | undefined): Partial<CodemapConfig> {
+  const result: Record<string, unknown> = {};
+  for (const [key, value] of Object.entries(config ?? {})) {
+    if (value !== undefined) result[key] = value;
+  }
+  return result;
+}
+
+/**
  * Load and merge configuration from all sources.
  *
  * @param cwd - Current working directory
@@ -77,10 +90,10 @@ export function loadConfig(cwd: string, overrides?: Partial<CodemapConfig>): Cod
 
   const merged: CodemapConfig = {
     ...DEFAULT_CONFIG,
-    ...rcConfig,
-    ...pkgConfig,
-    ...fileConfig,
-    ...overrides,
+    ...definedOnly(rcConfig),
+    ...definedOnly(pkgConfig),
+    ...definedOnly(fileConfig),
+    ...definedOnly(overrides),
   };
 
   // Resolve root to absolute path

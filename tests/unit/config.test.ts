@@ -284,6 +284,20 @@ describe('loadConfigAsync / loadConfigModule', () => {
     await expect(loadConfigModule(dir)).rejects.toThrow(/Failed to load codemap.config.mjs/);
   });
 
+  it('keeps lower-priority values for module keys that are undefined', async () => {
+    writeFileSync(join(dir, '.codemaprc'), JSON.stringify({ root: './lib', format: 'json' }));
+    writeFileSync(
+      join(dir, 'codemap.config.mjs'),
+      'export default { root: undefined, output: undefined, format: undefined, complexity: true };\n'
+    );
+    const config = await loadConfigAsync(dir, { monorepo: undefined });
+    expect(config.root).toBe(join(dir, 'lib'));
+    expect(config.output).toBe(join(dir, '.codemap'));
+    expect(config.format).toBe('json');
+    expect(config.complexity).toBe(true);
+    expect(config.monorepo).toBe(false);
+  });
+
   it('validates the module config', async () => {
     writeFileSync(join(dir, 'codemap.config.mjs'), "export default { format: 'yaml' };\n");
     await expect(loadConfigModule(dir)).rejects.toThrow(/Invalid format type: yaml/);
