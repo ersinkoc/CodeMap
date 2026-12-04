@@ -2,6 +2,8 @@
 
 ## [Unreleased]
 
+## [0.5.4] - 2026-12-04
+
 ### Fixed
 
 - `watch()`: an async `change` listener that rejected (for example one writing the map with `fs/promises`) crashed the process with an unhandled rejection; a listener that throws was already reported to the `error` listeners. Rejections are now reported the same way. An `error` listener that throws or rejects no longer stops the other `error` listeners or crashes the process when `fs.watch` itself fails.
