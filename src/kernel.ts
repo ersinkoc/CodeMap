@@ -252,7 +252,9 @@ export class Kernel implements CodemapKernel<CodemapContext> {
     if (set) {
       for (const listener of set) {
         try {
-          listener(...args);
+          const result: unknown = listener(...args);
+          // Swallowed like a throw, instead of surfacing as an unhandled rejection
+          if (result instanceof Promise) result.catch(() => undefined);
         } catch {
           // Swallow listener errors
         }

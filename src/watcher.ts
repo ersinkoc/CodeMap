@@ -85,7 +85,10 @@ export function createFileWatcher(
     const error = err instanceof Error ? err : new Error(String(err));
     for (const listener of errorListeners) {
       try {
-        listener(error);
+        const result: unknown = listener(error);
+        // An error listener must not break the watcher loop, nor (when async
+        // and rejecting) surface as an unhandled rejection
+        if (result instanceof Promise) result.catch(() => undefined);
       } catch {
         // An error listener must not break the watcher loop
       }
@@ -111,7 +114,9 @@ export function createFileWatcher(
 
       for (const listener of changeListeners) {
         try {
-          listener(event);
+          const result: unknown = listener(event);
+          // An async listener that rejects is reported like one that throws
+          if (result instanceof Promise) result.catch(emitError);
         } catch (err) {
           // A failing change listener (e.g. cannot write the map) is reported
           // to error listeners instead of disappearing.
@@ -194,21 +199,13 @@ export function createFileWatcher(
         }
       });
 
-      fsWatcher.on('error', (err) => {
-        for (const listener of errorListeners) {
-          listener(err);
-        }
-      });
+      fsWatcher.on('error', emitError);
 
       watchers.push(fsWatcher);
     } catch (err) {
       const error = err instanceof Error ? err : new Error(String(err));
       // Defer error notification
-      setTimeout(() => {
-        for (const listener of errorListeners) {
-          listener(error);
-        }
-      }, 0);
+      setTimeout(() => emitError(error), 0);
     }
   }
 

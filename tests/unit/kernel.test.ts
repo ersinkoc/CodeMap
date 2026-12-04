@@ -215,6 +215,26 @@ describe('kernel.on / off / emit', () => {
     expect(() => kernel.emit('scan:start')).not.toThrow();
     expect(goodListener).toHaveBeenCalled();
   });
+
+  it('should swallow async listener rejections (no unhandled rejection)', async () => {
+    const unhandled: unknown[] = [];
+    const probe = (reason: unknown) => unhandled.push(reason);
+    process.on('unhandledRejection', probe);
+    try {
+      const kernel = createKernel(makeConfig());
+      const goodListener = vi.fn();
+      kernel.on('scan:complete', async () => {
+        throw new Error('async listener error');
+      });
+      kernel.on('scan:complete', goodListener);
+      kernel.emit('scan:complete');
+      await new Promise((resolve) => setImmediate(resolve));
+      expect(goodListener).toHaveBeenCalled();
+      expect(unhandled).toEqual([]);
+    } finally {
+      process.off('unhandledRejection', probe);
+    }
+  });
 });
 
 describe('kernel.getConfig', () => {

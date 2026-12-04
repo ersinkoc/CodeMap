@@ -313,6 +313,42 @@ describe('createFileWatcher', () => {
     watcher.close();
   });
 
+  it('reports a rejecting async change listener to error listeners (not an unhandled rejection)', async () => {
+    const kernel = createMockKernel();
+    const watcher = createFileWatcher(kernel, mockConfig, 100);
+    const errorListener = vi.fn();
+    watcher.on('change', async () => {
+      throw new Error('Async listener error');
+    });
+    watcher.on('error', errorListener);
+
+    watchCallback?.('change', 'test.ts');
+    await vi.advanceTimersByTimeAsync(150);
+
+    expect(errorListener).toHaveBeenCalledWith(
+      expect.objectContaining({ message: 'Async listener error' })
+    );
+    watcher.close();
+  });
+
+  it('keeps notifying error listeners on fs.watch errors when one of them fails', async () => {
+    const watcher = createFileWatcher(createMockKernel(), mockConfig, 100);
+    const lastListener = vi.fn();
+    watcher.on('error', async () => {
+      throw new Error('Async error listener failed');
+    });
+    watcher.on('error', () => {
+      throw new Error('Error listener failed');
+    });
+    watcher.on('error', lastListener);
+
+    watchErrorCallback?.(new Error('EMFILE'));
+    await vi.advanceTimersByTimeAsync(0);
+
+    expect(lastListener).toHaveBeenCalledWith(expect.objectContaining({ message: 'EMFILE' }));
+    watcher.close();
+  });
+
   it('rescans for changes that arrive while a scan is running (0.2.0 dropped them)', async () => {
     let release!: () => void;
     const scan = vi

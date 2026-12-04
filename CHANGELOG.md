@@ -2,6 +2,11 @@
 
 ## [Unreleased]
 
+### Fixed
+
+- `watch()`: an async `change` listener that rejected (for example one writing the map with `fs/promises`) crashed the process with an unhandled rejection; a listener that throws was already reported to the `error` listeners. Rejections are now reported the same way. An `error` listener that throws or rejects no longer stops the other `error` listeners or crashes the process when `fs.watch` itself fails.
+- Plugin event listeners (`kernel.on('scan:complete', ...)`) that are async and reject are now ignored like listeners that throw, instead of crashing the process with an unhandled rejection.
+
 ## [0.5.3] - 2026-12-04
 
 ### Fixed
