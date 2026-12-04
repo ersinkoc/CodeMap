@@ -251,12 +251,14 @@ export class Kernel implements CodemapKernel<CodemapContext> {
     const set = this.listeners.get(event);
     if (set) {
       for (const listener of set) {
+        // A failing listener must not break the scan or the remaining
+        // listeners; the kernel has no error channel, so it is reported here.
         try {
           const result: unknown = listener(...args);
-          // Swallowed like a throw, instead of surfacing as an unhandled rejection
-          if (result instanceof Promise) result.catch(() => undefined);
-        } catch {
-          // Swallow listener errors
+          if (result instanceof Promise)
+            result.catch((err: unknown) => reportListenerError(event, err));
+        } catch (err) {
+          reportListenerError(event, err);
         }
       }
     }
@@ -465,6 +467,10 @@ export class Kernel implements CodemapKernel<CodemapContext> {
     this.emit('scan:complete', result);
     return result;
   }
+}
+
+function reportListenerError(event: KernelEvent, err: unknown): void {
+  console.error(`[@oxog/codemap] '${event}' listener failed:`, err);
 }
 
 const BUILTIN_LANGUAGES: ReadonlySet<string> = new Set(Object.values(EXTENSION_LANGUAGE_MAP));

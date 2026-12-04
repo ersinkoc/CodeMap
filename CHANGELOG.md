@@ -2,6 +2,11 @@
 
 ## [Unreleased]
 
+### Fixed
+
+- `watch()`: errors (a failed rescan, a `change` listener that throws or rejects) were silently lost when no `error` listener was registered, and an `error` listener that threw was ignored. They are now logged with `console.error` (prefix `[@oxog/codemap]`).
+- Plugin event listeners (`kernel.on(...)`) that throw or reject were silently ignored; they are now logged with `console.error` (prefix `[@oxog/codemap]`). The scan and the remaining listeners still run.
+
 ## [0.5.4] - 2026-12-04
 
 ### Fixed

@@ -204,35 +204,49 @@ describe('kernel.on / off / emit', () => {
     expect(() => kernel.emit('scan:start')).not.toThrow();
   });
 
-  it('should swallow listener errors', () => {
+  it('should report listener errors to console.error without throwing', () => {
+    const consoleError = vi.spyOn(console, 'error').mockImplementation(() => undefined);
     const kernel = createKernel(makeConfig());
+    const error = new Error('listener error');
     const badListener = vi.fn(() => {
-      throw new Error('listener error');
+      throw error;
     });
     const goodListener = vi.fn();
     kernel.on('scan:start', badListener);
     kernel.on('scan:start', goodListener);
     expect(() => kernel.emit('scan:start')).not.toThrow();
     expect(goodListener).toHaveBeenCalled();
+    expect(consoleError).toHaveBeenCalledWith(
+      "[@oxog/codemap] 'scan:start' listener failed:",
+      error
+    );
+    consoleError.mockRestore();
   });
 
-  it('should swallow async listener rejections (no unhandled rejection)', async () => {
+  it('should report async listener rejections to console.error (no unhandled rejection)', async () => {
+    const consoleError = vi.spyOn(console, 'error').mockImplementation(() => undefined);
     const unhandled: unknown[] = [];
     const probe = (reason: unknown) => unhandled.push(reason);
     process.on('unhandledRejection', probe);
     try {
       const kernel = createKernel(makeConfig());
       const goodListener = vi.fn();
+      const error = new Error('async listener error');
       kernel.on('scan:complete', async () => {
-        throw new Error('async listener error');
+        throw error;
       });
       kernel.on('scan:complete', goodListener);
       kernel.emit('scan:complete');
       await new Promise((resolve) => setImmediate(resolve));
       expect(goodListener).toHaveBeenCalled();
       expect(unhandled).toEqual([]);
+      expect(consoleError).toHaveBeenCalledWith(
+        "[@oxog/codemap] 'scan:complete' listener failed:",
+        error
+      );
     } finally {
       process.off('unhandledRejection', probe);
+      consoleError.mockRestore();
     }
   });
 });

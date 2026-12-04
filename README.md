@@ -168,6 +168,10 @@ Unknown options or formats are rejected (exit code 2 for usage errors, 1 for sca
 Watch mode rewrites the files in `.codemap/` on every change; changes inside the output
 directory and ignored paths do not trigger a rescan.
 
+Errors thrown by your callbacks: a failed rescan and an error thrown or rejected by a `change` listener go to the
+`error` listeners; with no `error` listener, or when an `error` listener itself fails, they are logged with
+`console.error` (prefix `[@oxog/codemap]`). The watcher keeps running either way.
+
 ### Custom Plugin
 
 ```typescript
@@ -211,6 +215,11 @@ const luaPlugin = createPlugin({
 ```
 
 Built-in extensions (`.ts`, `.go`, …) always go to the built-in language's parser (or its replacement).
+
+Errors thrown by plugin code: a failing `install`, `onInit`, `onScanComplete` or formatter rejects `scan()`; a
+parser that throws leaves that file without symbols and emits `scan:error`; an event listener registered with `kernel.on()` that throws
+or rejects is logged with `console.error` (prefix `[@oxog/codemap]`) and does not stop the scan or the other
+listeners.
 
 ## Output Example
 

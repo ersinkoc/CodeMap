@@ -83,16 +83,25 @@ export function createFileWatcher(
 
   function emitError(err: unknown): void {
     const error = err instanceof Error ? err : new Error(String(err));
+    if (errorListeners.size === 0) {
+      // Nobody listens on 'error': report instead of losing the failure
+      console.error('[@oxog/codemap] watcher error:', error);
+      return;
+    }
     for (const listener of errorListeners) {
       try {
         const result: unknown = listener(error);
-        // An error listener must not break the watcher loop, nor (when async
-        // and rejecting) surface as an unhandled rejection
-        if (result instanceof Promise) result.catch(() => undefined);
-      } catch {
-        // An error listener must not break the watcher loop
+        // A failing error listener must not break the watcher loop nor be
+        // reported back into the error listeners
+        if (result instanceof Promise) result.catch(reportListenerError);
+      } catch (listenerErr) {
+        reportListenerError(listenerErr);
       }
     }
+  }
+
+  function reportListenerError(err: unknown): void {
+    console.error("[@oxog/codemap] watcher 'error' listener failed:", err);
   }
 
   async function handleChange(): Promise<void> {

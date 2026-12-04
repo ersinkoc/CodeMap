@@ -446,15 +446,17 @@ describe('createFileWatcher', () => {
     expect(() => watcher.close()).not.toThrow();
   });
 
-  it('should swallow errors thrown by error listeners during scan failure', async () => {
+  it('reports errors thrown by error listeners to console.error', async () => {
+    const consoleError = vi.spyOn(console, 'error').mockImplementation(() => undefined);
     const scanError = new Error('Scan failed');
     const kernel = createMockKernel({
       scan: vi.fn().mockRejectedValue(scanError),
     });
     const watcher = createFileWatcher(kernel, mockConfig, 100);
 
+    const listenerError = new Error('Error listener threw');
     const throwingErrorListener = vi.fn().mockImplementation(() => {
-      throw new Error('Error listener threw');
+      throw listenerError;
     });
     watcher.on('error', throwingErrorListener);
 
@@ -465,7 +467,31 @@ describe('createFileWatcher', () => {
     // Should not throw even though error listener throws
     await vi.advanceTimersByTimeAsync(150);
 
-    expect(throwingErrorListener).toHaveBeenCalled();
+    expect(throwingErrorListener).toHaveBeenCalledWith(scanError);
+    expect(consoleError).toHaveBeenCalledWith(
+      "[@oxog/codemap] watcher 'error' listener failed:",
+      listenerError
+    );
+    consoleError.mockRestore();
+    watcher.close();
+  });
+
+  it('reports errors to console.error when no error listener is registered', async () => {
+    const consoleError = vi.spyOn(console, 'error').mockImplementation(() => undefined);
+    const kernel = createMockKernel();
+    const watcher = createFileWatcher(kernel, mockConfig, 100);
+    const writeError = new Error('cannot write map');
+    watcher.on('change', () => {
+      throw writeError;
+    });
+
+    if (watchCallback) {
+      watchCallback('change', 'test.ts');
+    }
+    await vi.advanceTimersByTimeAsync(150);
+
+    expect(consoleError).toHaveBeenCalledWith('[@oxog/codemap] watcher error:', writeError);
+    consoleError.mockRestore();
     watcher.close();
   });
 
