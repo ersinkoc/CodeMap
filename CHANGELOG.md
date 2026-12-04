@@ -2,6 +2,8 @@
 
 ## [Unreleased]
 
+## [0.5.3] - 2026-12-04
+
 ### Fixed
 
 - A configuration key set to `undefined` (e.g. `root: process.env.CODEMAP_ROOT` in `codemap.config.mjs` with the variable unset) replaced the value from `.codemaprc` / `package.json` or the default instead of being ignored; for `root` or `output` the CLI then crashed with `The "paths[1]" argument must be of type string. Received undefined`. Keys whose value is `undefined` are now ignored in every configuration source.
